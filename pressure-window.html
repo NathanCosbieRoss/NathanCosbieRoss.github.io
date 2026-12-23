@@ -60,6 +60,17 @@
   .results p { font-size: 13px; color: var(--muted); }
   ul { padding-left: 20px; }
   li + li { margin-top: 6px; }
+  .diagram { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 16px; margin-top: 18px; }
+  .diagram svg { display: block; width: 100%; max-width: 380px; margin: 0 auto; font-size: 14px; fill: var(--text); text-anchor: middle; }
+  .diagram p { font-size: 13px; color: var(--muted); text-align: center; }
+  .mount { fill: var(--border); stroke: var(--field); }
+  .glass { fill: #4a90d9; fill-opacity: .28; stroke: #4a90d9; stroke-width: 1.5; }
+  .opening { fill: var(--surface); fill-opacity: .75; stroke: var(--heading); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .leader { stroke: var(--field); }
+  .arrow { stroke: var(--muted); stroke-width: 1.5; marker-end: url(#tip-muted); }
+  .size { stroke: var(--heading); stroke-width: 2; marker-start: url(#tip); marker-end: url(#tip); }
+  .extension { stroke: var(--heading); stroke-dasharray: 3 3; }
+  .size-label { fill: var(--heading); font-weight: 600; }
   footer { font-size: 13px; color: var(--muted); }
   footer a { color: var(--heading); }
 </style>
@@ -96,7 +107,53 @@
         <div><label for="strength">Material strength (MPa)</label><input id="strength" type="number" step="any" min="0"></div>
         <div><label for="safety">Safety factor</label><input id="safety" type="number" step="any" min="1" value="4"></div>
       </div>
-      <p class="hint">Free sizes are the unsupported opening, not the full size of the window. For a vacuum chamber in normal air, the pressure difference is 1 atm. Choosing a material fills in a typical strength, which you can change.</p>
+      <div class="diagram">
+        <div>
+          <svg viewBox="0 0 360 206" aria-hidden="true">
+            <defs>
+              <marker id="tip" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--heading)"/></marker>
+              <marker id="tip-muted" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--muted)"/></marker>
+            </defs>
+            <text x="180" y="16">Pressure</text>
+            <path class="arrow" d="M100 24V64"/><path class="arrow" d="M140 24V64"/><path class="arrow" d="M180 24V64"/><path class="arrow" d="M220 24V64"/><path class="arrow" d="M260 24V64"/>
+            <path class="mount" d="M14 58H70V100H110V146H14z"/>
+            <path class="mount" d="M346 58H290V100H250V146H346z"/>
+            <rect class="glass" x="74" y="70" width="212" height="30"/>
+            <text x="180" y="90">Window</text>
+            <text x="52" y="128">Mount</text>
+            <text x="308" y="128">Mount</text>
+            <path class="extension" d="M110 146V184M250 146V184"/>
+            <path class="size" d="M110 176H250"/>
+            <text class="size-label" x="180" y="198" data-for="circle">Free diameter</text>
+            <text class="size-label" x="180" y="198" data-for="rectangle" hidden>Free width</text>
+          </svg>
+          <p>Cut through from the side</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 360 206" aria-hidden="true" data-for="circle">
+            <circle class="glass" cx="180" cy="100" r="92"/>
+            <circle class="opening" cx="180" cy="100" r="61"/>
+            <path class="size" d="M119 100H241"/>
+            <text class="size-label" x="180" y="90">Free diameter</text>
+            <path class="leader" d="M247 58L284 42"/>
+            <text x="318" y="34">Supported<tspan x="318" dy="17">edge</tspan></text>
+          </svg>
+          <svg viewBox="0 0 360 206" aria-hidden="true" data-for="rectangle" hidden>
+            <rect class="glass" x="93" y="8" width="174" height="138"/>
+            <rect class="opening" x="120" y="35" width="120" height="84"/>
+            <path class="extension" d="M120 119V184M240 119V184M120 35H70M120 119H70"/>
+            <path class="size" d="M120 176H240"/>
+            <text class="size-label" x="180" y="198">Free length</text>
+            <path class="size" d="M78 35V119"/>
+            <text class="size-label" x="48" y="73">Free<tspan x="48" dy="17">width</tspan></text>
+            <path class="leader" d="M254 58L284 42"/>
+            <text x="318" y="34">Supported<tspan x="318" dy="17">edge</tspan></text>
+          </svg>
+          <p>Seen from the front, without the mount</p>
+        </div>
+      </div>
+      <p class="hint"><span data-for="circle">The free diameter is the distance across the part of the window with nothing behind it. It is smaller than the full diameter, because the mount supports the edge.</span><span data-for="rectangle" hidden>The free length and width are the distances across the part of the window with nothing behind it. They are smaller than the full size, because the mount supports the edge.</span> If the window rests only on a seal, measure to the middle of the seal.</p>
+      <p class="hint">For a vacuum chamber in normal air, the pressure difference is 1 atm. Choosing a material fills in a typical strength, which you can change.</p>
       <button type="reset">Reset</button>
     </section>
   </form>
@@ -185,7 +242,7 @@ function show(id, text, unit) {
 
 function update() {
   const shape = document.querySelector('[name=shape]:checked').value;
-  document.querySelectorAll('[data-for]').forEach(el => { el.hidden = el.dataset.for !== shape; });
+  document.querySelectorAll('[data-for]').forEach(el => { el.toggleAttribute('hidden', el.dataset.for !== shape); });
   const circle = shape === 'circle';
 
   const window = {
