@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily light puzzle</title>
+<meta name="description" content="One new mirror puzzle each day, the same for everyone. Place the mirrors, fire the laser and share your result.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --on-heading: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --on-heading: #181b22;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 18px; font-weight: 600; color: var(--heading); }
+  h3 { font-size: 15px; font-weight: 600; color: var(--heading); margin-bottom: 8px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) 284px; grid-template-rows: auto 1fr; gap: 14px 24px; }
+  .play { grid-row: 1 / 3; }
+  .about p { margin-top: 4px; color: var(--muted); }
+  #board { display: block; width: 100%; border-radius: 8px; background: #11141c; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  button {
+    min-height: 40px; padding: 0 12px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  button:hover { background: var(--surface-2); }
+  button:disabled { opacity: .45; cursor: default; background: none; }
+  button.primary { color: var(--on-heading); background: var(--heading); border-color: var(--heading); font-weight: 600; white-space: nowrap; }
+  button:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .actions .primary { flex: 1 1 130px; }
+  .actions button[aria-pressed=true] { background: var(--surface-2); border-color: var(--heading); box-shadow: inset 0 0 0 1px var(--heading); }
+  #status { margin-top: 10px; min-height: 45px; }
+  #status.end { font-weight: 600; color: var(--heading); min-height: 0; }
+  .shots { list-style: none; padding: 0; display: grid; gap: 6px; }
+  .shots li { display: flex; align-items: center; gap: 6px; min-height: 18px; font-size: 13px; color: var(--muted); }
+  .shots b { width: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .shots i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--field); }
+  .shots i.on { background: var(--accent); border-color: #b98900; }
+  .side > * + h3 { margin-top: 18px; }
+  .key { list-style: none; padding: 0; display: grid; gap: 10px; }
+  .key li { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: start; font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .key svg { width: 40px; height: 40px; border-radius: 5px; background: #11141c; }
+  .key b { font-weight: 600; color: var(--text); }
+  #share { margin-top: 10px; }
+  #share pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 12px; margin-bottom: 8px; background: var(--surface-2); border-radius: 5px; user-select: all; -webkit-user-select: all; }
+  .days { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 32px; padding: 0; margin-top: 10px; }
+  .stats dt { font-size: 13px; color: var(--muted); }
+  .stats dd { margin: 0; font-size: 22px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 12px; }
+  #fresh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 20px; }
+  .cell { cursor: pointer; outline: none; }
+  .cell .pad { fill: #1a1e2a; stroke: #2f3649; stroke-width: 1.5; }
+  .cell:hover .pad { fill: #262c3e; }
+  .cell:focus-visible .pad { stroke: #ffc107; stroke-width: 4; }
+  .over .cell { cursor: default; }
+  .over .cell:hover .pad { fill: #1a1e2a; }
+  .clue { font-size: 24px; font-weight: 600; text-anchor: middle; fill: #eef1f8; }
+  .clue.met { fill: #79839b; font-weight: 400; }
+  .clue.over-count { fill: #ff8a8a; text-decoration: underline; }
+  @media (max-width: 720px) {
+    .game { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .play { grid-row: auto; }
+    .about { order: -1; }
+    section { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html">Tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html" aria-current="true">Games</a>
+  </nav>
+  <h1>Daily light puzzle</h1>
+  <p>One new puzzle each day, the same for everyone</p>
+</div></header>
+
+<main>
+  <section id="fresh" hidden><span>A new puzzle is ready.</span><button type="button" class="primary" id="goFresh">Play today's puzzle</button></section>
+
+  <section class="game">
+    <div class="play">
+      <svg id="board" role="group" aria-label="Puzzle board"></svg>
+      <div class="actions" id="actions">
+        <button type="button" class="primary" id="fire">Fire the laser</button>
+        <button type="button" id="dots" aria-pressed="false">Mark dots</button>
+        <button type="button" id="clear">Clear</button>
+      </div>
+      <p id="status" role="status"></p>
+      <div id="share" hidden>
+        <pre id="shareText"></pre>
+        <button type="button" class="primary" id="shareButton">Share result</button>
+      </div>
+    </div>
+    <div class="about">
+      <h2 id="title"></h2>
+      <p>Place mirrors so the laser lights every crystal. The numbers say how many mirrors go in each row and column. The laser stays off until you fire it, and you get six shots.</p>
+    </div>
+    <div class="side">
+      <h3>Shots</h3>
+      <ol class="shots" id="shots"></ol>
+      <h3>On the board</h3>
+      <ul class="key" id="key"></ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Your record</h2>
+    <dl class="stats">
+      <div><dt>Solved</dt><dd id="solved"></dd></div>
+      <div><dt>Day streak</dt><dd id="streak"></dd></div>
+      <div><dt>Longest streak</dt><dd id="longest"></dd></div>
+    </dl>
+    <div class="days">
+      <button type="button" id="back">Previous day</button>
+      <button type="button" id="forward">Next day</button>
+      <button type="button" id="today">Today</button>
+    </div>
+    <p class="hint">Puzzles get harder from Monday to Sunday, and a new one starts at midnight where you are. Streaks count puzzles solved on their own day. Your record is kept in this browser only.</p>
+  </section>
+</main>
+
+<script>
+'use strict';
+// Directions are 0 right, 1 down, 2 left, 3 up. Squares are numbered along the rows from the top left.
+// Mirrors: 0 none, 1 "/", 2 "\". A beam travelling in direction d leaves "/" along d ^ 3 and "\" along d ^ 1.
+// Fixed squares: 0 free, 1 splitter "/", 2 splitter "\", 3 crystal, 4 block.
+const CRYSTAL = 3, BLOCK = 4;
+const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
+const turned = (mirror, d) => mirror === 1 ? d ^ 3 : d ^ 1;
+
+function ahead(size, cell, d) {
+  const x = cell % size + DX[d], y = (cell / size | 0) + DY[d];
+  return x < 0 || y < 0 || x >= size || y >= size ? -1 : y * size + x;
+}
+
+// Follows the light. `steps` holds one list of [square, direction] for each moment, so the beam can be drawn in order.
+function trace(puzzle, mirrors) {
+  const { size, fixed, laser } = puzzle, seen = new Set(), visited = new Set(), steps = [];
+  let now = [[laser.cell, laser.dir]];
+  while (now.length) {
+    const next = [], step = [];
+    for (const [cell, d] of now) {
+      if (cell < 0 || seen.has(cell * 4 + d)) continue;
+      seen.add(cell * 4 + d);
+      visited.add(cell);
+      const f = fixed[cell], out = f === BLOCK ? [] : f === 1 || f === 2 ? [d, turned(f, d)] : [mirrors[cell] ? turned(mirrors[cell], d) : d];
+      step.push([cell, d, out]);
+      for (const o of out) next.push([ahead(size, cell, o), o]);
+    }
+    if (step.length) steps.push(step);
+    now = next;
+  }
+  return { steps, visited, lit: puzzle.crystals.map(c => visited.has(c)) };
+}
+
+function countMirrors(size, mirrors) {
+  const rows = Array(size).fill(0), cols = Array(size).fill(0);
+  mirrors.forEach((m, i) => { if (m) { rows[i / size | 0]++; cols[i % size]++; } });
+  return { rows, cols };
+}
+
+// Finds an answer other than `known`: null if there isn't one, undefined if the search gets too long.
+function otherAnswer(puzzle, known, limit) {
+  const { size, fixed, crystals, laser } = puzzle;
+  const set = Array(size * size).fill(-1); // -1 not decided yet
+  const rows = puzzle.rows.slice(), cols = puzzle.cols.slice();
+  const freeRows = Array(size).fill(0), freeCols = Array(size).fill(0);
+  fixed.forEach((f, i) => { if (f) set[i] = 0; else { freeRows[i / size | 0]++; freeCols[i % size]++; } });
+  let nodes = 0;
+
+  // Squares the light never reaches still have to hold any mirrors that are left over.
+  function fill(i) {
+    while (i < set.length && set[i] !== -1) i++;
+    if (i === set.length) return rows.every(n => !n) && cols.every(n => !n) ? set.map(m => Math.max(m, 0)) : null;
+    const r = i / size | 0, c = i % size;
+    let found = null;
+    freeRows[r]--; freeCols[c]--;
+    for (const m of [1, 0]) {
+      if (found || (m && !(rows[r] && cols[c]))) continue;
+      set[i] = m; rows[r] -= m; cols[c] -= m;
+      if (rows[r] <= freeRows[r] && cols[c] <= freeCols[c]) found = fill(i + 1);
+      rows[r] += m; cols[c] += m;
+    }
+    set[i] = -1; freeRows[r]++; freeCols[c]++;
+    return found;
+  }
+
+  function follow(beams, seen) {
+    if (++nodes > limit) return undefined;
+    beams = beams.slice(); seen = new Set(seen);
+    while (beams.length) {
+      const [cell, d] = beams.pop();
+      if (cell < 0 || seen.has(cell * 4 + d) || fixed[cell] === BLOCK) continue;
+      if (set[cell] === -1) {
+        const r = cell / size | 0, c = cell % size;
+        beams.push([cell, d]);
+        let found = null;
+        freeRows[r]--; freeCols[c]--;
+        for (const m of [1, 2, 0]) {
+          const n = m ? 1 : 0;
+          if (n && !(rows[r] && cols[c])) continue;
+          set[cell] = m; rows[r] -= n; cols[c] -= n;
+          if (rows[r] <= freeRows[r] && cols[c] <= freeCols[c]) found = follow(beams, seen);
+          rows[r] += n; cols[c] += n;
+          if (found !== null) break;
+        }
+        set[cell] = -1; freeRows[r]++; freeCols[c]++;
+        return found;
+      }
+      seen.add(cell * 4 + d);
+      const f = fixed[cell];
+      if (f === 1 || f === 2) beams.push([ahead(size, cell, d), d]);
+      const o = f === 1 || f === 2 ? turned(f, d) : set[cell] ? turned(set[cell], d) : d;
+      beams.push([ahead(size, cell, o), o]);
+    }
+    if (!crystals.every(c => seen.has(c * 4) || seen.has(c * 4 + 1) || seen.has(c * 4 + 2) || seen.has(c * 4 + 3))) return null;
+    const answer = fill(0);
+    return answer && answer.some((m, i) => m !== known[i]) ? answer : null;
+  }
+  return follow([[laser.cell, laser.dir]], new Set());
+}
+
+// The week gets harder from Monday to Sunday: [board size, mirrors, splitters, blocks].
+const WEEK = [[7, 9, 1, 2], [5, 4, 0, 0], [5, 5, 0, 1], [6, 6, 0, 2], [6, 6, 1, 1], [6, 7, 0, 2], [7, 8, 0, 3]];
+
+// Builds the puzzle for a day, counted from 1 January 1970. Only whole-number arithmetic is used and nothing depends
+// on speed, so every browser makes the same puzzle. Changing anything here changes every past and future puzzle.
+function makePuzzle(day) {
+  let state = Math.imul(day + 1, 0x9E3779B1) | 0;
+  const random = n => { // mulberry32
+    state = state + 0x6D2B79F5 | 0;
+    let t = Math.imul(state ^ state >>> 15, 1 | state);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) % n;
+  };
+  const [size, count, splitters, blocks] = WEEK[(day + 4) % 7];
+  for (;;) {
+    const puzzle = build();
+    if (puzzle) return puzzle;
+  }
+
+  function build() {
+    const fixed = Array(size * size).fill(0), place = random(size);
+    // The laser sits on the left or below, because the numbers are along the top and the right.
+    const laser = random(2) ? { cell: place * size, dir: 0 } : { cell: (size - 1) * size + place, dir: 3 };
+    for (const [kind, n] of [[0, splitters], [BLOCK, blocks]]) {
+      for (let k = 0; k < n;) {
+        const cell = random(size * size);
+        if (fixed[cell] || cell === laser.cell) continue;
+        fixed[cell] = kind || 1 + random(2);
+        k++;
+      }
+    }
+    // Let the light wander, dropping mirrors in its way.
+    const answer = Array(size * size).fill(0), decided = new Set(), seen = new Set(), beams = [[laser.cell, laser.dir]];
+    let left = count;
+    while (beams.length) {
+      const [cell, d] = beams.pop();
+      if (cell < 0 || seen.has(cell * 4 + d) || fixed[cell] === BLOCK) continue;
+      seen.add(cell * 4 + d);
+      if (ahead(size, cell, d) < 0 && cell === laser.cell && d === (laser.dir ^ 2)) return null;
+      const f = fixed[cell];
+      if (!f && !decided.has(cell) && left && random(100) < 42) { answer[cell] = 1 + random(2); left--; }
+      decided.add(cell);
+      if (f) beams.push([ahead(size, cell, d), d]);
+      const o = f || answer[cell] ? turned(f || answer[cell], d) : d;
+      beams.push([ahead(size, cell, o), o]);
+    }
+    if (left || fixed.some((f, i) => (f === 1 || f === 2) && !decided.has(i))) return null;
+
+    const puzzle = { size, fixed, laser, crystals: [], ...countMirrors(size, answer), answer };
+    const setCrystals = list => {
+      puzzle.crystals.forEach(c => { fixed[c] = 0; });
+      puzzle.crystals = list.sort((a, b) => a - b);
+      list.forEach(c => { fixed[c] = CRYSTAL; });
+    };
+    // Add crystals to the path until no other answer lights them all.
+    const path = [...decided].filter(c => !fixed[c] && !answer[c]);
+    for (;;) {
+      const other = otherAnswer(puzzle, answer, 20000);
+      if (other === undefined) return null;
+      if (!other) break;
+      const reached = trace(puzzle, other).visited;
+      const spots = path.filter(c => !fixed[c] && (other[c] || !reached.has(c)));
+      if (!spots.length || puzzle.crystals.length === 6) return null;
+      setCrystals([...puzzle.crystals, spots[random(spots.length)]]);
+    }
+    // Take away any that turned out not to be needed, but keep at least three.
+    for (const c of puzzle.crystals.slice()) {
+      if (puzzle.crystals.length === 3) break;
+      const all = puzzle.crystals.slice();
+      setCrystals(all.filter(k => k !== c));
+      if (otherAnswer(puzzle, answer, 20000) !== null) setCrystals(all);
+    }
+    return puzzle.crystals.length < 3 ? null : puzzle;
+  }
+}
+const FIRST_DAY = Date.UTC(2026, 11, 23) / 864e5; // puzzle 1
+const SHOTS = 6, CELL = 60, EDGE = 44;
+const HOME = 'https://nathancosbieross.github.io/daily-light-puzzle.html';
+const $ = id => document.getElementById(id);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// The calendar date here, as a puzzle number. Going through UTC keeps clock changes out of it.
+function todayNumber() {
+  const now = new Date();
+  return Math.max(1, Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 864e5 - FIRST_DAY + 1);
+}
+
+// Each game is { board, shots: [{ lit, tried }], end: 'won' | 'lost', onDay }. In `board`, 3 is a dot.
+let memory = {};
+function readGames() {
+  try { return JSON.parse(localStorage.getItem('daily-light-puzzle')) || {}; } catch { return memory; }
+}
+function saveGame() {
+  memory = { ...readGames(), [number]: game };
+  try { localStorage.setItem('daily-light-puzzle', JSON.stringify(memory)); } catch { /* storage is blocked, so remember it until the page closes */ }
+}
+
+let number, puzzle, game, live, focused = 0, timers = [];
+const mirrors = () => game.board.map(v => v === 3 ? 0 : v);
+const firing = () => timers.length > 0;
+
+const SHAPES = {
+  mirror: '<rect x="-31" y="-3.5" width="62" height="7" rx="2" fill="#c9d2e3"/><path d="M-31 0H31" stroke="#6d7890" stroke-width="1.5"/>',
+  splitter: '<rect x="-31" y="-4.5" width="62" height="9" rx="2" fill="#8fc7ff" fill-opacity=".3" stroke="#a9d4ff" stroke-width="1.5"/><path d="M-28 0H28" stroke="#e6f3ff" stroke-width="2" stroke-dasharray="5 4"/>',
+  block: '<rect x="-25" y="-25" width="50" height="50" rx="4" fill="#4a5268"/><path d="M-17 -17L17 17M17 -17L-17 17" stroke="#363d50" stroke-width="3"/>',
+  crystal: '<path class="gem" d="M0 -20L16 0L0 20L-16 0Z" fill="#11141c" stroke="#7fe3d4" stroke-width="3" stroke-linejoin="round"/><path d="M-16 0H16M0 -20L-6 0L0 20L6 0Z" fill="none" stroke="#7fe3d4" stroke-width="1.2"/>',
+  laser: '<rect x="-20" y="-13" width="30" height="26" rx="4" fill="#5b6680"/><rect x="10" y="-7" width="9" height="14" rx="2" fill="#ff5a5a"/>',
+};
+const tilt = m => m === 1 ? -45 : 45;
+const middle = cell => [EDGE + (cell % puzzle.size + .5) * CELL, EDGE + ((cell / puzzle.size | 0) + .5) * CELL];
+const at = cell => `translate(${middle(cell).join(' ')})`;
+const where = cell => `row ${(cell / puzzle.size | 0) + 1}, column ${cell % puzzle.size + 1}`;
+
+function load(n) {
+  stopFiring();
+  number = n;
+  live = n === todayNumber();
+  puzzle = makePuzzle(FIRST_DAY + n - 1);
+  const saved = readGames()[n];
+  game = saved && saved.board?.length === puzzle.size ** 2 ? saved : { board: puzzle.fixed.map(() => 0), shots: [], end: '', onDay: false };
+  focused = puzzle.fixed.indexOf(0);
+
+  const { size, fixed, laser } = puzzle, side = size * CELL + EDGE * 2, far = side - EDGE / 2, [lx, ly] = middle(laser.cell);
+  const board = $('board');
+  board.setAttribute('viewBox', `0 0 ${side} ${side}`);
+  board.innerHTML =
+    fixed.map((f, i) => f ? `<g class="fixed" transform="${at(i)}"><rect x="-28" y="-28" width="56" height="56" rx="5" fill="#161a24"/></g>`
+      : `<g class="cell" data-i="${i}" role="button" transform="${at(i)}"><rect class="pad" x="-28" y="-28" width="56" height="56" rx="5"/></g>`).join('') +
+    '<g id="beams" fill="none" stroke-linecap="round" pointer-events="none"></g>' +
+    fixed.map((f, i) => f === CRYSTAL ? `<g id="crystal${i}" transform="${at(i)}" role="img">${SHAPES.crystal}</g>`
+      : f === BLOCK ? `<g transform="${at(i)}" role="img" aria-label="Block, ${where(i)}">${SHAPES.block}</g>`
+      : f ? `<g transform="${at(i)}" role="img" aria-label="Beam splitter leaning ${f === 1 ? 'right' : 'left'}, ${where(i)}"><g transform="rotate(${tilt(f)})">${SHAPES.splitter}</g></g>`
+      : `<g id="piece${i}" transform="${at(i)}" pointer-events="none"></g>`).join('') +
+    puzzle.cols.map((_, c) => `<text class="clue" id="col${c}" x="${middle(c)[0]}" y="${EDGE / 2 + 9}"></text>`).join('') +
+    puzzle.rows.map((_, r) => `<text class="clue" id="row${r}" x="${far}" y="${middle(r * size)[1] + 8}"></text>`).join('') +
+    `<g role="img" aria-label="Laser, entering at ${where(laser.cell)}, pointing ${laser.dir ? 'up' : 'right'}" transform="translate(${laser.dir ? lx : EDGE / 2} ${laser.dir ? far : ly}) rotate(${laser.dir * 90})">${SHAPES.laser}</g>`;
+
+  const date = new Date((FIRST_DAY + n - 1) * 864e5).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  $('title').textContent = `Puzzle ${n}, ${date}`;
+  const has = test => fixed.some(test);
+  $('key').innerHTML = [
+    ['mirror', 'Mirror', 'Tap a square to place one, tap again to flip it and once more to remove it. Both sides reflect.'],
+    ['crystal', 'Crystal', 'Light passes straight through. Light them all in one shot.'],
+    has(f => f === 1 || f === 2) && ['splitter', 'Beam splitter', 'Fixed. Half the light goes on and half is reflected.'],
+    has(f => f === BLOCK) && ['block', 'Block', 'Fixed. Stops the light.'],
+  ].filter(Boolean).map(([k, name, text]) => `<li><svg viewBox="-32 -32 64 64" aria-hidden="true"><g transform="rotate(${k === 'mirror' || k === 'splitter' ? -45 : 0}) scale(.85)">${SHAPES[k]}</g></svg><span><b>${name}</b><br>${text}</span></li>`).join('');
+
+  draw();
+  showEnd();
+}
+
+// Everything except the beam, which only appears once the laser has been fired.
+function draw(message) {
+  const { size, fixed } = puzzle, board = mirrors(), have = countMirrors(size, board);
+  fixed.forEach((f, i) => {
+    if (f) return;
+    const v = game.board[i], g = $('board').querySelector(`[data-i="${i}"]`);
+    $('piece' + i).innerHTML = v === 3 ? '<circle r="5" fill="#8791a3"/>' : v ? `<g transform="rotate(${tilt(v)})">${SHAPES.mirror}</g>` : '';
+    g.setAttribute('aria-label', `${where(i)}, ${['empty', 'mirror leaning right', 'mirror leaning left', 'dot'][v]}`);
+    g.setAttribute('tabindex', i === focused ? 0 : -1);
+  });
+  for (const [kind, name] of [['rows', 'row'], ['cols', 'col']]) puzzle[kind].forEach((want, k) => {
+    const t = $(name + k), got = have[kind][k];
+    t.textContent = want;
+    t.setAttribute('class', 'clue' + (got === want ? ' met' : got > want ? ' over-count' : ''));
+    t.setAttribute('aria-label', `${name === 'row' ? 'Row' : 'Column'} ${k + 1}: ${got} of ${plural(want, 'mirror')} placed`);
+  });
+  light([]);
+  $('board').classList.toggle('over', !!game.end);
+  $('actions').hidden = !!game.end;
+
+  $('shots').innerHTML = Array.from({ length: SHOTS }, (_, i) => {
+    const s = game.shots[i];
+    return `<li><b>${i + 1}</b>${s ? puzzle.crystals.map((_, k) => `<i class="${k < s.lit ? 'on' : ''}"></i>`).join('') + `<span>${s.lit} of ${puzzle.crystals.length} lit</span>` : ''}</li>`;
+  }).join('');
+
+  const total = puzzle.rows.reduce((a, b) => a + b), placed = board.filter(Boolean).length;
+  $('status').textContent = message || (matches(have) ? 'The numbers match. Fire when you think you have it.' : `${placed} of ${total} mirrors placed.`);
+  $('status').classList.remove('end');
+  drawRecord();
+}
+const matches = have => ['rows', 'cols'].every(k => have[k].every((n, i) => n === puzzle[k][i]));
+
+function light(steps) {
+  const { size, laser } = puzzle, reached = new Set();
+  let path = '';
+  if (steps.length) {
+    const [x, y] = middle(laser.cell), reach = CELL / 2 + 4;
+    path = `M${x - DX[laser.dir] * reach} ${y - DY[laser.dir] * reach}L${x} ${y}`;
+  }
+  for (const step of steps) for (const [cell, , out] of step) {
+    reached.add(cell);
+    const [x, y] = middle(cell);
+    for (const o of out) {
+      const inside = ahead(size, cell, o) >= 0, reach = inside ? CELL : CELL / 2 + 3; // stop short of the numbers
+      path += `M${x} ${y}l${DX[o] * reach} ${DY[o] * reach}`;
+    }
+  }
+  $('beams').innerHTML = path && `<path d="${path}" stroke="#ff5a5a" stroke-width="13" opacity=".2"/><path d="${path}" stroke="#ff5a5a" stroke-width="4"/>`;
+  for (const c of puzzle.crystals) {
+    const on = reached.has(c), g = $('crystal' + c);
+    g.querySelector('.gem').setAttribute('fill', on ? '#ffd23f' : '#11141c');
+    g.setAttribute('aria-label', `Crystal, ${where(c)}, ${on ? 'lit' : 'dark'}`);
+  }
+}
+
+function stopFiring() { timers.forEach(clearTimeout); timers = []; }
+
+function fire() {
+  if (game.end || firing()) return;
+  const board = mirrors(), have = countMirrors(puzzle.size, board), tried = board.join('');
+  if (!matches(have)) {
+    const wrong = ['rows', 'cols'].flatMap(k => have[k].flatMap((n, i) => n === puzzle[k][i] ? [] : [`${k === 'rows' ? 'row' : 'column'} ${i + 1}`]));
+    $('status').textContent = `Match the numbers before you fire. Check ${wrong[0]}${wrong.length > 1 ? ` and ${wrong.length - 1} more` : ''}.`;
+    return;
+  }
+  if (game.shots.some(s => s.tried === tried)) {
+    $('status').textContent = 'You have already fired at this arrangement. Move or flip a mirror first.';
+    return;
+  }
+  const result = trace(puzzle, board), lit = result.lit.filter(Boolean).length;
+  game.shots.push({ lit, tried });
+  if (lit === puzzle.crystals.length) game.end = 'won';
+  else if (game.shots.length === SHOTS) game.end = 'lost';
+  if (game.end) game.onDay = live;
+  saveGame();
+
+  const finish = () => {
+    timers = [];
+    draw(`${lit} of ${puzzle.crystals.length} crystals lit. ${plural(SHOTS - game.shots.length, 'shot')} left.`);
+    light(result.steps);
+    showEnd();
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+  $('status').textContent = 'Firing…';
+  timers = result.steps.map((_, i) => setTimeout(() => light(result.steps.slice(0, i + 1)), i * 70));
+  timers.push(setTimeout(finish, result.steps.length * 70));
+}
+
+function showEnd() {
+  $('share').hidden = !game.end;
+  if (!game.end) return;
+  if (game.end === 'lost') {
+    // Show the answer in place of the last try, without saving it over the player's board.
+    puzzle.answer.forEach((v, i) => { if (!puzzle.fixed[i]) $('piece' + i).innerHTML = v ? `<g transform="rotate(${tilt(v)})">${SHAPES.mirror}</g>` : ''; });
+  }
+  light(trace(puzzle, puzzle.answer).steps);
+  $('status').classList.add('end');
+  $('status').textContent = (game.end === 'won' ? `Solved in ${plural(game.shots.length, 'shot')}.` : 'Out of shots. This is the answer.') + (number === todayNumber() ? ` ${untilNext()}` : '');
+  $('shareText').textContent = shareText();
+  $('shareButton').textContent = 'Share result';
+}
+
+function untilNext() {
+  const now = new Date(), next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const minutes = Math.ceil((next - now) / 6e4), h = Math.floor(minutes / 60);
+  return `Next puzzle in ${h ? plural(h, 'hour') : plural(minutes, 'minute')}.`;
+}
+
+// Lit crystals always come first in each row, so the result gives nothing away.
+function shareText() {
+  const all = puzzle.crystals.length;
+  return [`Daily light puzzle ${number}`, game.end === 'won' ? `Solved in ${game.shots.length} of ${SHOTS} shots` : `Not solved in ${SHOTS} shots`,
+    ...game.shots.map(s => '🟡'.repeat(s.lit) + '⚫'.repeat(all - s.lit)), HOME].join('\n');
+}
+
+async function share() {
+  const text = shareText(), button = $('shareButton');
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = 'Copied';
+  } catch {
+    getSelection().selectAllChildren($('shareText'));
+    button.textContent = 'Selected, now copy it';
+  }
+}
+
+function drawRecord() {
+  const games = readGames(), good = n => games[n]?.end === 'won' && games[n].onDay, now = todayNumber();
+  let longest = 0, run = 0;
+  for (let n = 1; n <= now; n++) { run = good(n) ? run + 1 : 0; longest = Math.max(longest, run); }
+  let streak = 0;
+  for (let n = good(now) || games[now]?.end ? now : now - 1; good(n); n--) streak++; // today can still be added
+  $('solved').textContent = Object.values(games).filter(g => g.end === 'won').length;
+  $('streak').textContent = streak;
+  $('longest').textContent = longest;
+  $('back').disabled = number <= 1;
+  $('forward').disabled = $('today').disabled = number >= now;
+}
+
+function put(i, value) {
+  if (game.end || firing()) return;
+  game.board[i] = value;
+  focused = i;
+  saveGame();
+  draw();
+}
+const dotting = () => $('dots').getAttribute('aria-pressed') === 'true';
+const dot = i => put(i, game.board[i] === 3 ? 0 : 3);
+const tap = i => dotting() ? dot(i) : put(i, [1, 2, 0, 1][game.board[i]]);
+const cellAt = e => { const g = e.target.closest('[data-i]'); return g ? +g.dataset.i : -1; };
+
+$('board').addEventListener('click', e => { const i = cellAt(e); if (i >= 0) tap(i); });
+$('board').addEventListener('contextmenu', e => {
+  const i = cellAt(e);
+  if (i < 0) return;
+  e.preventDefault();
+  if (e.pointerType !== 'touch') dot(i);
+});
+$('board').addEventListener('keydown', e => {
+  const i = cellAt(e);
+  if (i < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+  const d = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].indexOf(e.key);
+  if (d >= 0) {
+    let to = i;
+    do to = ahead(puzzle.size, to, d); while (to >= 0 && puzzle.fixed[to]);
+    if (to >= 0) {
+      const cell = k => $('board').querySelector(`[data-i="${k}"]`);
+      cell(focused)?.setAttribute('tabindex', -1);
+      focused = to;
+      cell(to).setAttribute('tabindex', 0);
+      cell(to).focus();
+    }
+  } else if (e.key === 'Enter' || e.key === ' ') tap(i);
+  else if (e.key === '/') put(i, 1);
+  else if (e.key === '\\') put(i, 2);
+  else if (e.key === '.') dot(i);
+  else if (e.key === 'Delete' || e.key === 'Backspace') put(i, 0);
+  else return;
+  e.preventDefault();
+});
+$('fire').addEventListener('click', fire);
+$('dots').addEventListener('click', () => $('dots').setAttribute('aria-pressed', !dotting()));
+$('clear').addEventListener('click', () => {
+  if (game.end || firing()) return;
+  game.board.fill(0);
+  saveGame();
+  draw();
+});
+$('shareButton').addEventListener('click', share);
+$('back').addEventListener('click', () => load(number - 1));
+$('forward').addEventListener('click', () => load(number + 1));
+$('today').addEventListener('click', () => load(todayNumber()));
+$('goFresh').addEventListener('click', () => { $('fresh').hidden = true; load(todayNumber()); });
+
+// A page left open overnight offers the new puzzle instead of swapping it under the player.
+let lastSeen = todayNumber();
+function checkDate() {
+  const now = todayNumber();
+  if (now !== lastSeen) { lastSeen = now; $('fresh').hidden = false; drawRecord(); }
+}
+document.addEventListener('visibilitychange', checkDate);
+setInterval(checkDate, 30000);
+
+load(todayNumber());
+</script>
+</body>
+</html>

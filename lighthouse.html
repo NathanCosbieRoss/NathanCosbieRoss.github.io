@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lighthouse</title>
+<meta name="description" content="A puzzle game: place mirrors and lenses so a lighthouse beam finds every ship but leaves the rocks dark.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --on-heading: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --on-heading: #181b22;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 18px; font-weight: 600; color: var(--heading); }
+  h3 { font-size: 15px; font-weight: 600; color: var(--heading); margin-bottom: 8px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  #intro { margin: 4px 0 12px; color: var(--muted); }
+  .chart { position: relative; aspect-ratio: 20 / 14; border-radius: 8px; overflow: hidden; background: #101a2c; }
+  .chart canvas, .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #board { user-select: none; -webkit-user-select: none; }
+  .cliff { fill: #46543f; stroke: #7d8a63; stroke-width: .08; }
+  .range { fill: none; stroke: #5b6b8c; stroke-width: .05; stroke-dasharray: .25 .25; }
+  .ship path { fill: #8793aa; }
+  .ship .ring { fill: none; stroke: #8793aa; stroke-width: .06; stroke-dasharray: .16 .12; }
+  .ship.lit path { fill: #fff; }
+  .ship.lit .ring { stroke: #7ee2a0; stroke-width: .09; stroke-dasharray: none; }
+  .badge { font-size: .62px; font-weight: 700; text-anchor: middle; }
+  .ship .badge { fill: #7ee2a0; }
+  .rock .badge { fill: #ff9d8f; }
+  .ship:not(.lit) .badge, .rock:not(.lit) .badge { display: none; }
+  .rock .stone { fill: #6d7280; stroke: #979dab; stroke-width: .05; }
+  .rock .bird { fill: none; stroke: #fff; stroke-width: .08; stroke-linecap: round; }
+  .rock .ring { fill: none; stroke: none; }
+  .rock.lit .ring { stroke: #ff7a68; stroke-width: .1; }
+  .flash .ring { stroke-width: .2 !important; }
+  .part { cursor: grab; outline: none; touch-action: none; }
+  .part .pad { fill: transparent; }
+  .part.selected .pad, .part:focus-visible .pad { stroke: #ffc107; stroke-width: .05; stroke-dasharray: .2 .15; }
+  .part:focus-visible .pad { stroke-width: .1; }
+  .part.bad { opacity: .45; }
+  .part.bad .pad { stroke: #ff7a68; }
+  .glass { fill: #8fc7ff; fill-opacity: .45; stroke: #cfe6ff; stroke-width: .05; }
+  .mirror { stroke: #e6ebf5; stroke-width: .16; stroke-linecap: round; }
+  #handle { cursor: grab; touch-action: none; }
+  #handle line { pointer-events: none; stroke: #ffc107; stroke-width: .05; }
+  #handle .knob { fill: #ffc107; }
+  .dragging, .dragging * { cursor: grabbing !important; }
+  .status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 40px; margin-top: 12px; font-variant-numeric: tabular-nums; }
+  .status .won { font-weight: 600; color: var(--heading); }
+  button {
+    min-height: 40px; padding: 0 12px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  button:hover { background: var(--surface-2); }
+  button:disabled { opacity: .5; cursor: default; background: none; }
+  button.primary { color: var(--on-heading); background: var(--heading); border-color: var(--heading); font-weight: 600; }
+  button:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .row + .row { margin-top: 8px; }
+  .lower { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 24px; margin-top: 12px; }
+  #tray button { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 14px 4px 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #tray svg { width: 42px; height: 42px; border-radius: 5px; background: #101a2c; }
+  #tray b { font-variant-numeric: tabular-nums; }
+  #tray + .row { margin-top: 12px; }
+  .key { list-style: none; padding: 0; display: grid; gap: 10px; }
+  .key li { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .key svg { width: 40px; height: 40px; border-radius: 5px; background: #101a2c; }
+  .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin-top: 12px; }
+  .levels button { min-height: 44px; padding: 0; font-variant-numeric: tabular-nums; }
+  .levels .done { background: var(--surface-2); border-color: transparent; }
+  .levels .done::after { content: ' ✓'; }
+  .levels [aria-current] { color: var(--on-heading); background: var(--heading); border-color: var(--heading); }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 12px; }
+  main ul.notes { padding-left: 20px; margin-top: 8px; }
+  .notes li + li { margin-top: 6px; }
+  @media (max-width: 640px) {
+    section { padding: 14px; }
+    .lower { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html">Tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html" aria-current="true">Games</a>
+  </nav>
+  <h1>Lighthouse</h1>
+  <p>Find every ship and leave the rocks dark</p>
+</div></header>
+
+<main>
+  <section>
+    <h2 id="title"></h2>
+    <p id="intro"></p>
+    <div class="chart">
+      <canvas id="light" width="1600" height="1120"></canvas>
+      <svg id="board" viewBox="0 0 20 14" role="group" aria-label="Sea chart"></svg>
+    </div>
+    <div class="status">
+      <p id="status" role="status"></p>
+      <button id="next" class="primary" type="button" hidden>Next level</button>
+    </div>
+    <div class="lower">
+      <div>
+        <h3>Your parts</h3>
+        <div class="row" id="tray"></div>
+        <div class="row" id="moves">
+          <button type="button" id="left" aria-label="Turn the chosen part anticlockwise">↺ Turn</button>
+          <button type="button" id="right" aria-label="Turn the chosen part clockwise">↻ Turn</button>
+          <button type="button" id="remove">Take back</button>
+        </div>
+        <div class="row">
+          <button type="button" id="hint">Hint</button>
+          <button type="button" id="clear">Clear board</button>
+          <button type="button" id="spin"></button>
+        </div>
+        <p class="hint">Drag a part from here onto the sea, or tap it to add one. Drag the yellow knob to turn it. On a keyboard, use the arrow keys to move the chosen part, Q and E to turn it and Delete to take it back.</p>
+      </div>
+      <div>
+        <h3>On this chart</h3>
+        <ul class="key" id="key"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Levels</h2>
+    <div class="levels" id="levels"></div>
+    <p class="hint">Play them in any order. Finished levels are remembered in this browser.</p>
+  </section>
+
+  <section>
+    <h2>How the light works</h2>
+    <ul class="notes">
+      <li>The pale wash shows everywhere the beam reaches in one full turn. The bright beam shows where it points right now.</li>
+      <li>Light fades as neighbouring rays spread apart. Past the dashed circle, direct light is too faint to count.</li>
+      <li>A converging lens pulls the rays together. With the lamp 3 squares away, at its focus, they leave side by side and never fade. Further away, they cross at a point and then spread.</li>
+      <li>A diverging lens spreads the rays, so the beam sweeps a wider area but fades sooner.</li>
+      <li>Mirrors work on both sides and also cast a shadow. Ships and rocks are too low to block the beam, but cliffs and the tower stop it.</li>
+      <li>The lenses are ideal thin lenses, so there is no blur or colour error, and light that meets one at a very steep angle is stopped.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+'use strict';
+// The board is W by H squares, y down. A placed part is { type, x, y, turn }: x and y in half squares,
+// turn in 5° steps. Its face runs along (cos, sin) of that angle, so half a turn (36 steps) looks the same.
+const W = 20, H = 14, TURNS = 36, RAYS = 1440, SHIP = .4, ROCK = .55, TOWER = .5;
+const TYPES = {
+  m: { name: 'mirror', half: 1 },
+  c: { name: 'converging lens', half: 1.2, f: 3 },
+  d: { name: 'diverging lens', half: 1.2, f: -3 },
+};
+const STEEPEST = 2; // light meeting a lens at a steeper slope than this hits its mount
+function place(p) {
+  const a = p.turn * Math.PI / TURNS, { half, f } = TYPES[p.type];
+  return { x: p.x / 2, y: p.y / 2, ux: Math.cos(a), uy: Math.sin(a), half, f };
+}
+
+// Follows the light leaving the lamp at one angle. Returns straight pieces [x, y, dx, dy, length, w, dw].
+// w is how far apart two neighbouring rays are, per radian between them at the lamp, and dw is its change per square.
+// Straight from the lamp w is just the distance, so light is as bright as it would be at distance |w| with no parts.
+function trace(level, parts, angle) {
+  let [x, y] = level.lamp, dx = Math.cos(angle), dy = Math.sin(angle), w = 0, dw = 1, last = null;
+  const pieces = [];
+  for (let bounce = 0; bounce < 40; bounce++) {
+    let t = Infinity, hit = null;
+    if (dx > 0) t = (W - x) / dx; else if (dx < 0) t = -x / dx;
+    if (dy > 0) t = Math.min(t, (H - y) / dy); else if (dy < 0) t = Math.min(t, -y / dy);
+    for (const [l, u, cw, ch] of level.cliffs) {
+      const a = (l - x) / dx, b = (l + cw - x) / dx, c = (u - y) / dy, d = (u + ch - y) / dy;
+      const near = Math.max(Math.min(a, b), Math.min(c, d)), far = Math.min(Math.max(a, b), Math.max(c, d));
+      if (near <= far && near > -1e-9 && near < t) t = near;
+    }
+    if (bounce) { // the tower itself blocks light that comes back to it
+      const ox = level.lamp[0] - x, oy = level.lamp[1] - y, along = ox * dx + oy * dy, off = ox * ox + oy * oy - along * along;
+      if (along > 0 && off < TOWER * TOWER) t = Math.min(t, along - Math.sqrt(TOWER * TOWER - off));
+    }
+    for (const p of parts) {
+      if (p === last) continue;
+      const cross = dx * p.uy - dy * p.ux;
+      if (Math.abs(cross) < 1e-9) continue;
+      const ox = p.x - x, oy = p.y - y, s = (ox * p.uy - oy * p.ux) / cross, h = (ox * dy - oy * dx) / cross;
+      if (s > 1e-9 && s < t && Math.abs(h) <= p.half) { t = s; hit = p; }
+    }
+    pieces.push([x, y, dx, dy, t, w, dw]);
+    if (!hit) break;
+    x += t * dx; y += t * dy; w += t * dw; last = hit;
+    const { ux, uy, f } = hit;
+    if (!f) {
+      const k = 2 * (dx * ux + dy * uy);
+      dx = k * ux - dx; dy = k * uy - dy;
+      w = -w; dw = -dw;
+    } else {
+      // Ideal thin lens: slope' = slope − height / f, measured from the lens axis.
+      let nx = -uy, ny = ux, cos = dx * nx + dy * ny;
+      if (cos < 0) { nx = -nx; ny = -ny; cos = -cos; }
+      const slope = (dx * ux + dy * uy) / cos, height = (x - hit.x) * ux + (y - hit.y) * uy;
+      if (Math.abs(slope) > STEEPEST) break;
+      // u is 90° from n one way or the other, which sets the sign that links w to height along u.
+      const side = nx * uy - ny * ux, out = slope - height / f, cos2 = 1 / Math.sqrt(1 + out * out);
+      const dHeight = side * w / cos, dSlope = side * dw / (cos * cos), dOut = dSlope - dHeight / f;
+      dx = cos2 * (nx + out * ux); dy = cos2 * (ny + out * uy);
+      w = side * dHeight * cos2; dw = side * dOut * cos2 * cos2;
+    }
+  }
+  return pieces;
+}
+
+// Whether a piece of light touches a circle while it is still bright enough to count.
+function touches([x, y, dx, dy, length, w, dw], [cx, cy], r, range) {
+  const ox = cx - x, oy = cy - y, along = ox * dx + oy * dy, off = ox * ox + oy * oy - along * along;
+  if (off > r * r) return false;
+  const half = Math.sqrt(r * r - off), from = Math.max(0, along - half), to = Math.min(length, along + half);
+  if (from > to) return false;
+  const a = w + from * dw, b = w + to * dw;
+  return a * b < 0 || Math.min(Math.abs(a), Math.abs(b)) <= range;
+}
+
+// Every ray of a full turn, and which rays reach each ship and rock.
+function sweep(level, placed, rays = RAYS, ship = SHIP, rock = ROCK) {
+  const parts = placed.map(place), light = [];
+  const ships = level.ships.map(() => []), rocks = level.rocks.map(() => []);
+  for (let i = 0; i < rays; i++) {
+    const pieces = trace(level, parts, i / rays * 2 * Math.PI);
+    light.push(pieces);
+    level.ships.forEach((s, k) => { if (pieces.some(p => touches(p, s, ship, level.range))) ships[k].push(i); });
+    level.rocks.forEach((s, k) => { if (pieces.some(p => touches(p, s, rock, level.range))) rocks[k].push(i); });
+  }
+  return { light, ships, rocks };
+}
+
+// ---------- Where parts may go ----------
+const ends = p => [[p.x - p.ux * p.half, p.y - p.uy * p.half], [p.x + p.ux * p.half, p.y + p.uy * p.half]];
+function toSegment([px, py], [[ax, ay], [bx, by]]) {
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+const sideOf = ([a, b], p) => Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+const crossing = (s, t) => sideOf(s, t[0]) * sideOf(s, t[1]) <= 0 && sideOf(t, s[0]) * sideOf(t, s[1]) <= 0;
+const apart = (s, t) => crossing(s, t) ? 0 : Math.min(toSegment(s[0], t), toSegment(s[1], t), toSegment(t[0], s), toSegment(t[1], s));
+function allowed(level, part, others) {
+  const s = ends(place(part));
+  if (s.some(([x, y]) => x < .1 || y < .1 || x > W - .1 || y > H - .1)) return false;
+  if (toSegment(level.lamp, s) < TOWER + .25) return false;
+  if (level.ships.some(q => toSegment(q, s) < SHIP + .15) || level.rocks.some(q => toSegment(q, s) < ROCK + .1)) return false;
+  if (level.cliffs.some(([x, y, w, h]) => s.some(p => p[0] > x && p[0] < x + w && p[1] > y && p[1] < y + h)
+    || [[[x, y], [x + w, y]], [[x + w, y], [x + w, y + h]], [[x + w, y + h], [x, y + h]], [[x, y + h], [x, y]]].some(e => apart(s, e) < .1))) return false;
+  return others.every(o => apart(s, ends(place(o))) >= .2);
+}
+// Each level: lamp, how far its light carries, cliffs [x, y, w, h], ships, rocks, and one solution as type, x, y, turn.
+const LEVELS = [
+  [[5,9],14,[[8,6,1,8]],[[11.5,10]],[],'m18,7,3'],
+  [[10,7],14,[[6,5,1,4]],[[4,5]],[[13,5]],'m23,11,11'],
+  [[3,7],8,[],[[17,8.5]],[],'c12,15,20'],
+  [[3,7],14,[],[[15,7]],[[10,5],[10,9]],'c12,14,18'],
+  [[4,7],14,[[6.5,0,1,6],[6.5,8,1,6]],[[10.5,4.5],[10.5,9.5]],[],'d16,14,18'],
+  [[16,12],12,[[11.5,1,5,1],[11.5,6,1,4]],[[10,7],[10,10.5]],[[15,3]],'m16,19,14 m30,13,5'],
+  [[10.5,6.5],10,[[12,2,1,4],[9.5,10,5,2]],[[1,2],[5.5,8]],[[19,9.5]],'m35,17,19 c13,10,13'],
+  [[12.5,5.5],10,[[0,1,3,2],[15,1,1,5]],[[18,6],[18,4]],[[4,10]],'m36,15,28 d15,17,4'],
+  [[11.5,11],14,[[14.5,7.5,3,2],[17,2,1,4],[9,6.5,3,2]],[[5,3.5],[4.5,7.5]],[[6.5,7.5],[1,3.5]],'m16,17,23 m7,17,12'],
+  [[6.5,12],12,[[13,1,2,4],[5,3,6,1],[3.5,5,1,5]],[[3.5,3.5],[18.5,2],[1,3]],[[15.5,6.5],[18,13]],'m29,25,29 m23,12,15 c17,20,6'],
+  [[5.5,11],10,[[5.5,0,2,2],[8,5.5,2,2],[2,6.5,2,6]],[[16.5,9],[19,9],[7,7]],[[3,2],[12.5,11]],'m19,22,16 c18,21,15 d7,9,33'],
+  [[9.5,6],14,[[1,2.5,2,4],[8,2.5,6,2],[4.5,7.5,6,2]],[[2,9],[11.5,10],[7.5,10.5]],[[19,4],[3,13]],'m30,18,21 m12,9,35 m30,9,16'],
+  [[8,9.5],10,[[11.5,10,2,2],[.5,3.5,2,2],[8.5,4.5,5,1],[2,8.5,2,5]],[[10.5,2],[14,3.5],[16.5,3],[1,10]],[[16,8.5],[18,8.5]],'m2,15,28 m6,10,21 m19,20,22 c9,10,27'],
+  [[6.5,5.5],10,[[8.5,7.5,2,2],[16,7,2,6],[3,10,4,1]],[[18.5,3],[6.5,12],[4.5,12]],[[14.5,7],[9,12]],'m7,7,22 m17,22,25 c17,6,12 d17,12,4'],
+  [[17,10.5],10,[[13,12.5,6,1],[1.5,2,1,5],[12.5,1.5,3,1],[4,5,1,4]],[[5.5,4],[10,1.5],[8,4.5],[11.5,6]],[[10,3.5],[9.5,6],[10,13]],'m32,11,5 m37,19,21 m23,25,19 c26,9,21 d28,16,17'],
+].map(([lamp, range, cliffs, ships, rocks, solution]) => ({
+  lamp, range, cliffs, ships, rocks,
+  solution: solution.split(' ').map(s => { const [x, y, turn] = s.slice(1).split(',').map(Number); return { type: s[0], x, y, turn }; }),
+}));
+
+// ---------- Game ----------
+const INTROS = {
+  1: 'The cliff hides this ship. Drag the mirror onto the sea and turn it until the light gets round.',
+  2: 'Birds are nesting on the rock, so it must stay dark. A mirror can shade the rock and light the ship at the same time.',
+  3: 'This ship is too far off, past the dashed circle where the light gets too faint. A converging lens gathers the light so it carries further.',
+  4: 'You can reach this ship already, but the rocks are lit too. A converging lens 3 squares from the lamp squeezes the beam into a narrow strip.',
+  5: 'The gap between the cliffs lets through only a thin slice of light. A diverging lens spreads it out.',
+  6: 'Two mirrors now. They can work separately or one after the other.',
+  9: 'Two rocks. Watch where the stray reflections go.',
+  12: 'Three mirrors, three ships.',
+  14: 'Every kind of part.',
+  15: 'The last one, with five parts.',
+};
+const LAP = 9; // seconds for one turn of the lamp
+const $ = id => document.getElementById(id);
+const board = $('board'), canvas = $('light'), ctx = canvas.getContext('2d');
+const wash = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+const washCtx = wash.getContext('2d');
+for (const c of [ctx, washCtx]) c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+
+let number, level, parts, selected, result, hinted, won, notice = '', drag = null, bearing = 0;
+let spinning = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let done = {};
+try { done = JSON.parse(localStorage.getItem('lighthouse')) || {}; } catch { /* storage is blocked, so play without it */ }
+
+const lens = c => c ? 'M-1.2 0Q0 -.62 1.2 0Q0 .62 -1.2 0Z' : 'M-1.2 -.3Q0 .12 1.2 -.3V.3Q0 -.12 -1.2 .3Z';
+const shape = type => type === 'm' ? '<line class="mirror" x1="-1" x2="1"/>' : `<path class="glass" d="${lens(type === 'c')}"/>`;
+const SHIP_ART = `<circle class="ring" r="${SHIP}"/><path d="M-.3 .06H.3L.2 .24H-.2ZM-.02 -.28V.02H-.24ZM.04 -.2L.2 .02H.04Z"/>`;
+const ROCK_ART = `<circle class="ring" r="${ROCK + .08}"/><path class="stone" d="M-.5 .3L-.42 -.1L-.12 -.34L.2 -.26L.48 .05L.5 .3Q0 .5 -.5 .3Z"/><path class="bird" d="M-.24 -.02Q-.12 -.16 0 0Q.12 -.16 .24 -.02"/>`;
+const TOWER_ART = `<circle r="${TOWER}" fill="#d9dfea"/><circle r=".34" fill="#b8323a"/><circle r=".18" fill="#fff3c4"/>`;
+const count = type => level.solution.filter(p => p.type === type).length;
+const left = type => count(type) - parts.filter(p => p.type === type).length;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : /s$/.test(word) ? 'es' : 's'}`;
+
+function load(n) {
+  number = n;
+  level = LEVELS[n - 1];
+  parts = []; selected = null; drag = null; hinted = false; won = false; notice = '';
+  const at = ([x, y]) => `transform="translate(${x} ${y})"`;
+  board.innerHTML = `<circle class="range" cx="${level.lamp[0]}" cy="${level.lamp[1]}" r="${level.range}"/>
+    ${level.cliffs.map(([x, y, w, h]) => `<rect class="cliff" x="${x}" y="${y}" width="${w}" height="${h}" rx=".12"/>`).join('')}
+    ${level.rocks.map(p => `<g class="rock" ${at(p)}>${ROCK_ART}<text class="badge" x="${p[0] > W - 1.5 ? -.85 : .85}" y="${p[1] < 1.3 ? .8 : -.35}">!</text></g>`).join('')}
+    ${level.ships.map(p => `<g class="ship" ${at(p)}>${SHIP_ART}<text class="badge" x="${p[0] > W - 1.5 ? -.7 : .7}" y="${p[1] < 1.3 ? .7 : -.25}">✓</text></g>`).join('')}
+    <g ${at(level.lamp)}>${TOWER_ART}</g><g id="parts"></g><g id="handle"></g>`;
+  $('title').textContent = `Level ${n}`;
+  $('intro').textContent = INTROS[n] || `Find ${plural(level.ships.length, 'ship')} and keep ${plural(level.rocks.length, 'rock')} dark.`;
+  const row = (art, text) => `<li><svg viewBox="-1.3 -1.3 2.6 2.6" aria-hidden="true">${art}</svg><span>${text}</span></li>`;
+  const kinds = new Set(level.solution.map(p => p.type));
+  $('key').innerHTML = row(TOWER_ART, 'The lighthouse. Its beam turns right round.')
+    + row(`<g class="ship" transform="scale(2)">${SHIP_ART}</g>`, 'A ship. The beam must reach each one.')
+    + (level.rocks.length ? row(`<g class="rock" transform="scale(1.6)">${ROCK_ART}</g>`, 'A nesting rock. The beam must never touch it.') : '')
+    + (kinds.has('c') ? row(shape('c'), 'Converging lens. Pulls light together.') : '')
+    + (kinds.has('d') ? row(shape('d'), 'Diverging lens. Spreads light out.') : '');
+  settle();
+  drawLevels();
+}
+
+// ---------- Drawing ----------
+const BANDS = 16;
+// Strokes rays in bands of equal brightness, so that light fades with distance and stops where it no longer counts.
+function strokeLight(c, rays, width, alpha) {
+  const bands = Array.from({ length: BANDS }, () => new Path2D());
+  for (const pieces of rays) for (const [x, y, dx, dy, length, w, dw] of pieces) {
+    const cuts = [0, length];
+    if (Math.abs(dw) > 1e-9) for (let k = -BANDS; k <= BANDS; k++) {
+      const t = (k / BANDS * level.range - w) / dw;
+      if (t > 0 && t < length) cuts.push(t);
+    }
+    cuts.sort((a, b) => a - b);
+    for (let i = 1; i < cuts.length; i++) {
+      const band = Math.floor(Math.abs(w + (cuts[i - 1] + cuts[i]) / 2 * dw) / level.range * BANDS);
+      if (band >= BANDS) continue;
+      bands[band].moveTo(x + cuts[i - 1] * dx, y + cuts[i - 1] * dy);
+      bands[band].lineTo(x + cuts[i] * dx, y + cuts[i] * dy);
+    }
+  }
+  c.lineWidth = width;
+  c.strokeStyle = '#ffe49a';
+  bands.forEach((path, i) => { c.globalAlpha = alpha * (1 - .72 * i / (BANDS - 1)); c.stroke(path); });
+  c.globalAlpha = 1;
+}
+function drawLight() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(wash, 0, 0, W, H);
+  const now = Math.floor(bearing * RAYS), near = [];
+  if (spinning) {
+    for (let i = -7; i <= 7; i++) near.push((now + i + RAYS) % RAYS);
+    strokeLight(ctx, near.map(i => result.light[i]), .07, .95);
+  }
+  const mark = (selector, hits) => board.querySelectorAll(selector).forEach((g, k) => g.classList.toggle('flash', near.some(i => hits[k].has(i))));
+  mark('.ship', result.shipSets);
+  mark('.rock', result.rockSets);
+}
+function update() {
+  result = sweep(level, parts.filter(p => !p.off && !(p.ghost && drag?.outside)));
+  result.shipSets = result.ships.map(a => new Set(a));
+  result.rockSets = result.rocks.map(a => new Set(a));
+  washCtx.clearRect(0, 0, W, H);
+  strokeLight(washCtx, result.light, .06, .5);
+  board.querySelectorAll('.ship').forEach((g, k) => g.classList.toggle('lit', result.ships[k].length > 0));
+  board.querySelectorAll('.rock').forEach((g, k) => g.classList.toggle('lit', result.rocks[k].length > 0));
+  drawLight();
+}
+const found = () => result.ships.filter(s => s.length).length;
+const disturbed = () => result.rocks.filter(s => s.length).length;
+
+// Where the turning knob sits, on whichever side of the part has room.
+function knob(p) {
+  const { x, y, ux, uy } = place(p), side = p.side || 1, reach = 1.75;
+  const spot = s => [x - uy * s * reach, y + ux * s * reach];
+  const inside = ([a, b]) => a > .3 && b > .3 && a < W - .3 && b < H - .3;
+  return inside(spot(side)) || drag ? spot(side) : spot(-side);
+}
+function drawParts() {
+  const group = $('parts');
+  while (group.children.length > parts.length) group.lastChild.remove();
+  while (group.children.length < parts.length) group.append(document.createElementNS('http://www.w3.org/2000/svg', 'g'));
+  parts.forEach((p, i) => {
+    const g = group.children[i], x = p.ghost ? p.ghost[0] : p.x / 2, y = p.ghost ? p.ghost[1] : p.y / 2;
+    if (g.dataset.type !== p.type) { g.dataset.type = p.type; g.innerHTML = `<circle class="pad" r="1.3"/>${shape(p.type)}`; }
+    g.dataset.i = i;
+    g.setAttribute('class', `part${i === selected ? ' selected' : ''}${p.ghost ? ' bad' : ''}`);
+    g.setAttribute('transform', `translate(${x} ${y}) rotate(${p.turn * 180 / TURNS})`);
+    g.setAttribute('tabindex', 0);
+    g.setAttribute('role', 'button');
+    g.setAttribute('aria-pressed', i === selected);
+    g.setAttribute('aria-label', `${TYPES[p.type].name}, ${p.x / 2} across, ${p.y / 2} down, turned ${p.turn * 180 / TURNS}°`);
+  });
+  const p = parts[selected];
+  if (p && !p.ghost) {
+    const [x, y] = knob(p);
+    $('handle').innerHTML = `<line x1="${p.x / 2}" y1="${p.y / 2}" x2="${x}" y2="${y}"/><circle class="knob" cx="${x}" cy="${y}" r=".26"/><circle cx="${x}" cy="${y}" r=".8" fill="transparent"/>`;
+  } else $('handle').innerHTML = '';
+}
+function drawPanel() {
+  $('tray').innerHTML = Object.keys(TYPES).filter(count).map(type =>
+    `<button type="button" data-type="${type}" ${left(type) ? '' : 'disabled'}><svg viewBox="-1.4 -1.4 2.8 2.8" aria-hidden="true">${shape(type)}</svg><span>${TYPES[type].name[0].toUpperCase() + TYPES[type].name.slice(1)} <b>×${left(type)}</b></span></button>`).join('');
+  for (const id of ['left', 'right', 'remove']) $(id).disabled = selected === null;
+  $('clear').disabled = !parts.length;
+  $('hint').disabled = won;
+  $('spin').textContent = spinning ? 'Stop the lamp' : 'Start the lamp';
+  $('next').hidden = !won || number === LEVELS.length;
+  const tally = `${found()} of ${plural(level.ships.length, 'ship')} found` + (level.rocks.length ? `, ${disturbed() ? plural(disturbed(), 'rock') + ' lit' : 'rocks dark'}.` : '.');
+  const text = won ? `Solved${hinted ? ' with a hint' : ''}. Every ship is found${level.rocks.length ? ' and the rocks are dark' : ''}.` : (notice ? notice + ' ' : '') + tally;
+  if ($('status').textContent !== text) $('status').textContent = text;
+  $('status').className = won ? 'won' : '';
+}
+function drawLevels() {
+  $('levels').innerHTML = LEVELS.map((_, i) => `<button type="button" data-level="${i + 1}" class="${done[i + 1] ? 'done' : ''}" ${i + 1 === number ? 'aria-current="true"' : ''} aria-label="Level ${i + 1}${done[i + 1] ? ', finished' : ''}">${i + 1}</button>`).join('');
+}
+// Redraws everything after a finished move. A level only counts as solved here, not part way through a drag.
+function settle() {
+  update();
+  won = found() === level.ships.length && !disturbed();
+  if (won && !done[number]) {
+    done[number] = 1;
+    try { localStorage.setItem('lighthouse', JSON.stringify(done)); } catch { /* storage is blocked */ }
+    drawLevels();
+  }
+  drawParts();
+  drawPanel();
+  notice = '';
+}
+
+// ---------- Moves ----------
+const rest = p => parts.filter(q => q !== p);
+function nudge(dx, dy) {
+  const p = parts[selected];
+  // Steps over anything solid in the way.
+  for (let k = 1; k < 2 * W; k++) {
+    const next = { ...p, x: p.x + k * dx, y: p.y + k * dy };
+    if (next.x < 0 || next.y < 0 || next.x > 2 * W || next.y > 2 * H) return;
+    if (allowed(level, next, rest(p))) { Object.assign(p, next); return settle(); }
+  }
+}
+function turn(by) {
+  const p = parts[selected];
+  for (let k = 1; k < TURNS; k++) {
+    const next = { ...p, turn: (p.turn + k * by + k * TURNS) % TURNS };
+    if (allowed(level, next, rest(p))) {
+      if ((p.turn + k * by) < 0 || (p.turn + k * by) >= TURNS) p.side = -(p.side || 1); // keeps the knob from jumping across
+      p.turn = next.turn;
+      return settle();
+    }
+  }
+}
+function remove(p) {
+  parts = rest(p);
+  selected = null;
+  settle();
+}
+// Adds a part at the open place nearest the middle of the chart.
+function add(type) {
+  let best = null, near = Infinity;
+  for (let x = 1; x < 2 * W; x++) for (let y = 1; y < 2 * H; y++) {
+    const p = { type, x, y, turn: 9 }, d = Math.hypot(x - W, y - H);
+    if (d < near && allowed(level, p, parts)) { best = p; near = d; }
+  }
+  if (!best) return;
+  parts.push(best);
+  selected = parts.length - 1;
+  settle();
+}
+
+const toBoard = e => { const r = board.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+let queued = false;
+function redrawSoon() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; update(); drawParts(); if (drag) { won = false; drawPanel(); } });
+}
+
+document.addEventListener('pointerdown', e => {
+  if (!e.isPrimary || e.button) return;
+  const tray = e.target.closest('#tray [data-type]'), g = e.target.closest('.part'), handle = e.target.closest('#handle');
+  const [x, y] = toBoard(e);
+  if (handle) drag = { kind: 'turn', part: parts[selected] };
+  else if (g) {
+    selected = +g.dataset.i;
+    const p = parts[selected];
+    drag = { kind: 'move', part: p, offset: [p.x / 2 - x, p.y / 2 - y] };
+    drawParts(); drawPanel();
+  } else if (tray && !tray.disabled) drag = { kind: 'new', type: tray.dataset.type, offset: [0, 0] };
+  else { if (e.target.closest('#board') && selected !== null) { selected = null; drawParts(); drawPanel(); } return; }
+  Object.assign(drag, { id: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false });
+});
+document.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.moved) {
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < (drag.kind === 'new' ? 7 : 3)) return;
+    drag.moved = true;
+    document.body.classList.add('dragging');
+    if (drag.kind === 'new') {
+      drag.part = { type: drag.type, x: 0, y: 0, turn: 9, off: true };
+      parts.push(drag.part);
+      selected = parts.length - 1;
+    }
+  }
+  const p = drag.part, [x, y] = toBoard(e);
+  if (drag.kind === 'turn') {
+    const a = Math.atan2(y - p.y / 2, x - p.x / 2) - Math.PI / 2, steps = Math.round(a / Math.PI * TURNS);
+    const whole = ((steps % (2 * TURNS)) + 2 * TURNS) % (2 * TURNS), next = { ...p, turn: whole % TURNS };
+    if (allowed(level, next, rest(p))) { p.turn = next.turn; p.side = whole >= TURNS ? -1 : 1; }
+  } else {
+    const cx = x + drag.offset[0], cy = y + drag.offset[1];
+    const next = { ...p, x: Math.round(cx * 2), y: Math.round(cy * 2) };
+    // A new part has no angle of its own yet, so it takes the nearest one that fits.
+    if (drag.kind === 'new') for (let k = 0; k < TURNS; k++) {
+      const angle = (9 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) + TURNS) % TURNS;
+      if (allowed(level, { ...next, turn: angle }, rest(p))) { next.turn = p.turn = angle; break; }
+    }
+    drag.outside = x < 0 || y < 0 || x > W || y > H;
+    if (!drag.outside && allowed(level, next, rest(p))) { p.x = next.x; p.y = next.y; p.off = false; p.ghost = null; }
+    else p.ghost = [cx, cy];
+  }
+  redrawSoon();
+});
+function endDrag(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const { part, moved, outside, kind } = drag;
+  drag = null;
+  document.body.classList.remove('dragging');
+  if (!moved) return;
+  // Dropped on something solid: back to the last open place. Dropped off the chart: back to the tray.
+  part.ghost = null;
+  if (part.off || (outside && kind !== 'turn')) remove(part); else settle();
+  skipClick = kind === 'new';
+  setTimeout(() => { skipClick = false; });
+}
+let skipClick = false;
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+
+$('tray').addEventListener('click', e => { const b = e.target.closest('[data-type]'); if (b && !skipClick) add(b.dataset.type); });
+board.addEventListener('focusin', e => {
+  const g = e.target.closest('.part');
+  if (g && !drag && +g.dataset.i !== selected) { selected = +g.dataset.i; drawParts(); drawPanel(); }
+});
+function keys(e) {
+  if (selected === null || e.ctrlKey || e.metaKey || e.altKey || drag) return;
+  const key = e.key.toLowerCase(), move = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[key];
+  if (move) nudge(...move);
+  else if (key === 'q') turn(-1);
+  else if (key === 'e') turn(1);
+  else if (key === 'delete' || key === 'backspace') { remove(parts[selected]); ($('tray').querySelector('button:not(:disabled)') || $('clear')).focus(); }
+  else return;
+  e.preventDefault();
+}
+for (const el of [board, $('moves')]) el.addEventListener('keydown', keys);
+$('left').addEventListener('click', () => turn(-1));
+$('right').addEventListener('click', () => turn(1));
+$('remove').addEventListener('click', () => remove(parts[selected]));
+$('clear').addEventListener('click', () => { parts = []; selected = null; settle(); });
+// Puts one part where our solution has it, making room if other parts are in the way.
+$('hint').addEventListener('click', () => {
+  const same = (a, b) => a.type === b.type && a.x === b.x && a.y === b.y && a.turn === b.turn;
+  const right = p => level.solution.some(s => same(s, p)), goal = level.solution.find(s => !parts.some(p => same(s, p)));
+  if (!goal) return;
+  if (!left(goal.type)) { const spare = parts.find(p => p.type === goal.type && !right(p)); parts = rest(spare); }
+  parts = parts.filter(p => right(p) || allowed(level, goal, [p]));
+  parts.push({ ...goal });
+  selected = parts.length - 1;
+  hinted = true;
+  notice = `Hint: placed a ${TYPES[goal.type].name}.`;
+  settle();
+});
+$('spin').addEventListener('click', () => { spinning = !spinning; drawPanel(); drawLight(); if (spinning && !ticking) requestAnimationFrame(tick); });
+function go(n) { load(n); $('title').scrollIntoView({ block: 'nearest' }); }
+$('next').addEventListener('click', () => { go(number + 1); $('tray').querySelector('button').focus({ preventScroll: true }); });
+$('levels').addEventListener('click', e => { const b = e.target.closest('[data-level]'); if (b) go(+b.dataset.level); });
+
+let before = null, ticking = false;
+function tick(now) {
+  if (!spinning) { before = null; ticking = false; return; }
+  ticking = true;
+  if (before !== null) bearing = (bearing + Math.min(.1, (now - before) / 1000) / LAP) % 1;
+  before = now;
+  drawLight();
+  requestAnimationFrame(tick);
+}
+
+load(LEVELS.findIndex((_, i) => !done[i + 1]) + 1 || 1);
+if (spinning) requestAnimationFrame(tick);
+</script>
+</body>
+</html>

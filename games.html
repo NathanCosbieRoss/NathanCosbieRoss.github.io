@@ -30,11 +30,13 @@
   .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
   .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
   .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  .tools { list-style: none; padding: 0; display: grid; gap: 12px; }
-  .tools a { display: block; padding: 18px 20px; color: inherit; text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .tools { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+  .tools + h2 { margin-top: 28px; }
+  .tools a { display: block; height: 100%; padding: 16px 20px; color: inherit; text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   .tools a:hover { border-color: var(--field); background: var(--surface-2); }
   .tools a:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
-  h2 { font-size: 18px; font-weight: 600; color: var(--heading); }
+  h2 { font-size: 19px; font-weight: 600; color: var(--heading); margin-bottom: 10px; }
+  h3 { font-size: 17px; font-weight: 600; color: var(--heading); }
   .tools p { color: var(--muted); }
 </style>
 </head>
@@ -50,13 +52,30 @@
 </div></header>
 
 <main>
+  <h2>Steer the light</h2>
   <ul class="tools">
-    <li><a href="laser-maze.html"><h2>Laser maze</h2><p>Turn mirrors, prisms and beam splitters to steer each laser onto its target.</p></a></li>
-    <li><a href="fringe-reader.html"><h2>Fringe reader</h2><p>Look at an interferogram and estimate its power and irregularity in fringes.</p></a></li>
-    <li><a href="hit-the-focus.html"><h2>Hit the focus</h2><p>Slide and flip real lenses along a bench to get the smallest spot on the sensor.</p></a></li>
-    <li><a href="mirror-golf.html"><h2>Mirror golf</h2><p>Bank a pulse of light off flat and curved mirrors into the hole, in as few bounces as you can.</p></a></li>
-    <li><a href="rainbow-sorter.html"><h2>Rainbow sorter</h2><p>Turn glass prisms to split white light and send each colour to its matching target.</p></a></li>
-    <li><a href="periscope-builder.html"><h2>Periscope builder</h2><p>Place a few mirrors on a tight budget to see round walls.</p></a></li>
+    <li><a href="laser-maze.html"><h3>Laser maze</h3><p>Turn mirrors, prisms and beam splitters to steer each laser onto its target.</p></a></li>
+    <li><a href="mirror-golf.html"><h3>Mirror golf</h3><p>Bank a pulse of light off flat and curved mirrors into the hole, in as few bounces as you can.</p></a></li>
+    <li><a href="periscope-builder.html"><h3>Periscope builder</h3><p>Place a few mirrors on a tight budget to see round walls.</p></a></li>
+    <li><a href="rainbow-sorter.html"><h3>Rainbow sorter</h3><p>Turn glass prisms to split white light and send each colour to its matching target.</p></a></li>
+  </ul>
+  <h2>Work it out</h2>
+  <ul class="tools">
+    <li><a href="daily-light-puzzle.html"><h3>Daily light puzzle</h3><p>One new mirror puzzle each day, the same for everyone. Place the mirrors, fire the laser and share your result.</p></a></li>
+    <li><a href="invisible-glass.html"><h3>Invisible glass</h3><p>Fire rays into a closed box and work out which lens, prism or mirror is hidden inside.</p></a></li>
+    <li><a href="polariser-locks.html"><h3>Polariser locks</h3><p>Turn polarisers and waveplates to let light through some doors and keep others dark.</p></a></li>
+    <li><a href="colour-mixer.html"><h3>Colour mixer</h3><p>Place red, green and blue lamps so their beams mix to the right colour at every target.</p></a></li>
+  </ul>
+  <h2>Think fast</h2>
+  <ul class="tools">
+    <li><a href="laser-defence.html"><h3>Laser defence</h3><p>Swing two mirrors to bounce laser pulses away from a delicate sensor.</p></a></li>
+    <li><a href="pinball-optics.html"><h3>Pinball optics</h3><p>Pinball with light: swing two mirrors to keep a pulse in play and light every lamp.</p></a></li>
+  </ul>
+  <h2>Train your eye</h2>
+  <ul class="tools">
+    <li><a href="fringe-reader.html"><h3>Fringe reader</h3><p>Look at an interferogram and estimate its power and irregularity in fringes.</p></a></li>
+    <li><a href="hit-the-focus.html"><h3>Hit the focus</h3><p>Slide and flip real lenses along a bench to get the smallest spot on the sensor.</p></a></li>
+    <li><a href="spot-the-defect.html"><h3>Spot the defect</h3><p>Find the scratches and digs on an optic against the clock, grade them, then accept or reject the part.</p></a></li>
   </ul>
 </main>
 </body>
