@@ -149,14 +149,27 @@ function reflectance(layers, glass, nm, degrees = 0, pol = 's') {
 
 // ---------- Colour ----------
 const FROM = 380, TO = 750;
-// CIE 1931 colour matching functions, as the fitted curves of Wyman, Sloan and Shirley (2013).
+// CIE 1931 colour matching functions: how strongly the eye's x, y and z responses answer to each
+// wavelength, every 5 nm from 380 to 750 nm.
+const EYE = ('.001368 3.9e-05 .00645, .002236 6.4e-05 .01055, .004243 .00012 .02005, .00765 .000217 .03621, .01431 .000396 .06785, ' +
+  '.02319 .00064 .1102, .04351 .00121 .2074, .07763 .00218 .3713, .1344 .004 .6456, .2148 .0073 1.039, ' +
+  '.2839 .0116 1.386, .3285 .01684 1.623, .3483 .023 1.747, .3481 .0298 1.783, .3362 .038 1.772, ' +
+  '.3187 .048 1.744, .2908 .06 1.669, .2511 .0739 1.528, .1954 .09098 1.288, .1421 .1126 1.042, ' +
+  '.09564 .139 .813, .05795 .1693 .6162, .03201 .208 .4652, .0147 .2586 .3533, .0049 .323 .272, ' +
+  '.0024 .4073 .2123, .0093 .503 .1582, .0291 .6082 .1117, .06327 .71 .07825, .1096 .7932 .05725, ' +
+  '.1655 .862 .04216, .2257 .9149 .02984, .2904 .954 .0203, .3597 .9803 .0134, .4334 .995 .00875, ' +
+  '.5121 1 .00575, .5945 .995 .0039, .6784 .9786 .00275, .7621 .952 .0021, .8425 .9154 .0018, ' +
+  '.9163 .87 .00165, .9786 .8163 .0014, 1.026 .757 .0011, 1.057 .6949 .001, 1.062 .631 .0008, ' +
+  '1.046 .5668 .0006, 1.003 .503 .00034, .9384 .4412 .00024, .8544 .381 .00019, .7514 .321 .0001, ' +
+  '.6424 .265 5e-05, .5419 .217 3e-05, .4479 .175 2e-05, .3608 .1382 1e-05, .2835 .107 0, ' +
+  '.2187 .0816 0, .1649 .061 0, .1212 .04458 0, .0874 .032 0, .0636 .0232 0, ' +
+  '.04677 .017 0, .0329 .01192 0, .0227 .00821 0, .01584 .005723 0, .01136 .004102 0, ' +
+  '.008111 .002929 0, .00579 .002091 0, .004109 .001484 0, .002899 .001047 0, .002049 .00074 0, ' +
+  '.00144 .00052 0, .0009999 .0003611 0, .0006901 .0002492 0, .000476 .0001719 0, .0003323 .00012 0')
+  .split(', ').map(row => row.split(' ').map(Number));
 function eye(nm) {
-  const g = (mid, low, high) => Math.exp(-0.5 * ((nm - mid) * (nm < mid ? low : high)) ** 2);
-  return [
-    0.362 * g(442, 0.0624, 0.0374) + 1.056 * g(599.8, 0.0264, 0.0323) - 0.065 * g(501.1, 0.049, 0.0382),
-    0.821 * g(568.8, 0.0213, 0.0247) + 0.286 * g(530.9, 0.0613, 0.0322),
-    1.217 * g(437, 0.0845, 0.0278) + 0.681 * g(459, 0.0385, 0.0725),
-  ];
+  const at = Math.min(EYE.length - 1, Math.max(0, (nm - FROM) / 5)), i = Math.min(EYE.length - 2, Math.floor(at));
+  return EYE[i].map((v, k) => v + (EYE[i + 1][k] - v) * (at - i));
 }
 const toRgb = ([x, y, z]) => [
   3.2406 * x - 1.5372 * y - 0.4986 * z, -0.9689 * x + 1.8758 * y + 0.0415 * z, 0.0557 * x - 0.204 * y + 1.057 * z];
@@ -185,16 +198,26 @@ function vivid(rgb) { // the same colour as bright as the screen allows
 }
 function pure(nm) { // the colour of a single wavelength, fading at the ends of what we can see
   const fade = Math.min(1, 0.25 + (nm - 380) / 50, 0.25 + (750 - nm) / 65);
-  // The fitted curves drift at the far ends, where the hue hardly changes, so hold it steady there.
-  return vivid(toRgb(eye(Math.min(645, Math.max(420, nm))))).map(q => q * fade);
+  return vivid(toRgb(eye(nm))).map(q => q * fade);
 }
+// A name for the light: its hue, how pale it is and, if there is little of it, how dim. White light is [1, 1, 1].
 function named(rgb) {
+  const bright = Math.max(...rgb);
+  if (bright < 1e-5) return 'no visible';
+  const dim = bright < 0.01 ? 'barely visible ' : bright < 0.15 ? 'dim ' : '';
   const [r, g, b] = levels(vivid(rgb)), top = Math.max(r, g, b), range = top - Math.min(r, g, b);
-  if (range < 0.09 * top) return 'white';
+  if (range < 0.09 * top) return dim + (range < 0.02 * top || dim ? 'white' : 'almost white');
   const hue = 60 * (top === r ? ((g - b) / range + 6) % 6 : top === g ? (b - r) / range + 2 : (r - g) / range + 4);
-  const name = [[14, 'red'], [45, 'orange'], [66, 'yellow'], [95, 'yellow-green'], [165, 'green'], [200, 'blue-green'],
-    [248, 'blue'], [285, 'violet'], [325, 'purple'], [345, 'pink'], [361, 'red']].find(([end]) => hue < end)[1];
-  return range < 0.35 * top ? `pale ${name}` : name;
+  if (hue >= 285 && hue < 349 && range < 0.7 * top || (hue < 12 || hue >= 349) && range < 0.55 * top) {
+    return dim + (range < 0.35 * top ? 'pale pink' : hue >= 285 && hue < 315 ? 'pinkish purple' : 'pink');
+  }
+  const pale = range < 0.55 * top;
+  const names = pale
+    ? [[36, 'orange'], [70, 'yellow'], [100, 'yellow-green'], [160, 'green'], [187, 'blue-green'],
+      [250, 'blue'], [285, 'violet']]
+    : [[12, 'red'], [40, 'orange'], [70, 'yellow'], [100, 'yellow-green'], [160, 'green'], [187, 'blue-green'],
+      [211, 'sky blue'], [254, 'blue'], [276, 'violet'], [296, 'purple'], [328, 'magenta'], [349, 'pinkish red'], [361, 'red']];
+  return `${dim}${pale ? 'pale ' : ''}${names.find(([end]) => hue < end)[1]}`;
 }
 
 // ---------- Page ----------
@@ -311,7 +334,7 @@ function refresh() {
   const called = nm => `${nm} nm, ${named(pure(nm))}`;
   $('look-text').textContent = called(look); $('tune-text').textContent = called(tune);
   $('tune-box').hidden = bare;
-  const colour = seen(nm => level(nm) / BARE), tint = named(colour), name = !bare && tint === 'white' ? 'almost colourless' : tint, part = average(level), here = level(look);
+  const colour = seen(nm => level(nm) / BARE), tint = named(vivid(colour)), name = !bare && tint.endsWith('white') ? 'almost colourless' : tint, part = average(level), here = level(look);
   view = { look, layers, level, colour, bare };
 
   $('verdict').textContent = bare
