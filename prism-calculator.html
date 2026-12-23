@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prism and wedge calculator</title>
+<meta name="description" content="Deviation, minimum deviation and dispersion of a prism, and wedge angle to beam deviation in arcminutes.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  .hint.warn { color: var(--text); }
+  svg { display: block; width: 100%; height: auto; margin-bottom: 16px; }
+  svg text { font-size: 15px; fill: var(--text); }
+  .glass { fill: var(--surface-2); stroke: var(--field); stroke-width: 1.5; }
+  .ray { fill: none; stroke: var(--heading); stroke-width: 2.5; }
+  .guide { fill: none; stroke: var(--muted); stroke-dasharray: 5 5; }
+  .dim { fill: none; stroke: var(--muted); }
+  .beam { fill: var(--heading); fill-opacity: .16; stroke: var(--heading); stroke-width: 1.5; }
+  @media (max-width: 560px) { svg text { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html" aria-current="true">Tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+  <h1>Prism and wedge calculator</h1>
+  <p>Deviation and dispersion of a prism, and the beam deviation of a thin wedge</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>Material</h2>
+      <div class="grid">
+        <label>Material<select id="material"></select></label>
+        <label id="index-field" hidden>Refractive index<input id="index" type="number" step="any" min="1" value="1.5"></label>
+        <label>Wavelength (nm)<input id="wavelength" type="number" step="any" min="0" value="546.1"></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Prism</h2>
+      <div class="grid">
+        <label>Apex angle (°)<input id="apex" type="number" step="any" min="0" max="180" value="60"></label>
+        <label>Angle of incidence (°)<input id="incidence" type="number" step="any" min="-90" max="90" value="50"></label>
+        <label class="spread">Dispersion from (nm)<input id="from" type="number" step="any" min="0" value="486.1"></label>
+        <label class="spread">Dispersion to (nm)<input id="to" type="number" step="any" min="0" value="656.3"></label>
+      </div>
+      <p class="hint"><button type="button" id="use-minimum">Set incidence for minimum deviation</button></p>
+      <p class="hint">Incidence is measured from the normal of the first face. It is positive when the light arrives from the base side of the normal, and negative from the apex side.</p>
+    </section>
+
+    <section>
+      <h2>Prism results</h2>
+      <p id="message" class="message" role="status" hidden></p>
+      <svg id="diagram" viewBox="0 0 640 300" role="img" aria-label="Path of the light through the prism"></svg>
+      <dl class="results">
+        <div><dt>Deviation</dt><dd id="out-deviation"></dd></div>
+        <div><dt>Exit angle</dt><dd id="out-exit"></dd></div>
+        <div><dt>Minimum deviation</dt><dd id="out-minimum"></dd></div>
+        <div><dt>Incidence for minimum</dt><dd id="out-at"></dd></div>
+        <div><dt>Refractive index</dt><dd id="out-n"></dd></div>
+        <div class="spread"><dt>Angular spread</dt><dd id="out-spread"></dd></div>
+        <div class="spread"><dt>Angular dispersion</dt><dd id="out-dispersion"></dd></div>
+      </dl>
+      <p class="hint spread" id="spread-note"></p>
+    </section>
+
+    <section>
+      <h2>Wedge</h2>
+      <p class="hint" style="margin: 0 0 14px">Type in either box and the other one follows. Uses the material and wavelength above.</p>
+      <div class="grid">
+        <label>Wedge angle (arcmin)<input id="wedge" type="number" step="any" min="0" value="30"></label>
+        <label>Beam deviation (arcmin)<input id="deviation" type="number" step="any" min="0"></label>
+        <label>Diameter (mm)<input id="diameter" type="number" step="any" min="0" value="25"></label>
+        <label>Distance to target (mm)<input id="distance" type="number" step="any" min="0" value="1000"></label>
+      </div>
+    </section>
+
+    <section>
+      <h2>Wedge results</h2>
+      <p id="wedge-message" class="message" role="status" hidden></p>
+      <dl class="results">
+        <div><dt>Wedge angle</dt><dd id="out-wedge"></dd></div>
+        <div><dt>Beam deviation</dt><dd id="out-wedge-deviation"></dd></div>
+        <div><dt>Thickness difference</dt><dd id="out-ttv"></dd></div>
+        <div><dt>Beam shift at target</dt><dd id="out-shift"></dd></div>
+        <div><dt>Angle between reflections</dt><dd id="out-reflections"></dd></div>
+      </dl>
+      <p class="hint">The light meets the first face square on. Thickness difference is thickest edge minus thinnest edge across the diameter. The angle between reflections is what an autocollimator sees between the front and back faces.</p>
+    </section>
+  </form>
+
+  <footer>
+    For a prism or wedge in air. Dispersion data from <a href="https://refractiveindex.info">refractiveindex.info</a>.
+  </footer>
+</main>
+
+<script>
+// Sellmeier materials: n² = 1 + Σ B·λ² / (λ² − C), with λ in µm.
+// range is the wavelength span the coefficients are valid for, in nm.
+const MATERIALS = {
+  'N-BK7 (Schott)':   { density: 2.51,  range: [300, 2500], terms: [[1.03961212, 0.00600069867], [0.231792344, 0.0200179144], [1.01046945, 103.560653]] },
+  'N-BAK4 (Schott)':  { density: 3.05,  range: [334, 2500], terms: [[1.28834642, 0.00779980626], [0.132817724, 0.0315631177], [0.945395373, 105.965875]] },
+  'N-BAF10 (Schott)': { density: 3.75,  range: [350, 2500], terms: [[1.5851495, 0.00926681282], [0.143559385, 0.0424489805], [1.08521269, 105.613573]] },
+  'N-LAK22 (Schott)': { density: 3.77,  range: [310, 2500], terms: [[1.14229781, 0.00585778594], [0.535138441, 0.0198546147], [1.04088385, 100.834017]] },
+  'F2 (Schott)':      { density: 3.60,  range: [320, 2500], terms: [[1.34533359, 0.00997743871], [0.209073176, 0.0470450767], [0.937357162, 111.886764]] },
+  'N-SF5 (Schott)':   { density: 2.86,  range: [370, 2500], terms: [[1.52481889, 0.011254756], [0.187085527, 0.0588995392], [1.42729015, 129.141675]] },
+  'N-SF6 (Schott)':   { density: 3.37,  range: [370, 2500], terms: [[1.77931763, 0.0133714182], [0.338149866, 0.0617533621], [2.08734474, 174.01759]] },
+  'N-SF11 (Schott)':  { density: 3.22,  range: [370, 2500], terms: [[1.73759695, 0.013188707], [0.313747346, 0.0623068142], [1.89878101, 155.23629]] },
+  'Fused silica':     { density: 2.20,  range: [210, 6700], terms: [[0.6961663, 0.0684043 ** 2], [0.4079426, 0.1162414 ** 2], [0.8974794, 9.896161 ** 2]] },
+  'Calcium fluoride': { density: 3.18,  range: [230, 9700], terms: [[0.5675888, 0.050263605 ** 2], [0.4710914, 0.1003909 ** 2], [3.8484723, 34.649040 ** 2]] },
+  'Sapphire (ordinary ray)': { density: 3.97, range: [200, 5000], terms: [[1.4313493, 0.0726631 ** 2], [0.65054713, 0.1193242 ** 2], [5.3414021, 18.028251 ** 2]] },
+  'Zinc selenide':    { density: 5.27,  range: [540, 18200], terms: [[4.45813734, 0.200859853 ** 2], [0.467216334, 0.391371166 ** 2], [2.89566290, 47.1362108 ** 2]] },
+  'Germanium':        { density: 5.33,  range: [2000, 14000], terms: [[0.4886331, 1.393959], [14.5142535, 0.1626427], [0.0091224, 752.190]] },
+};
+const CUSTOM = 'Custom…';
+
+function refractiveIndex(material, nm) {
+  const w2 = (nm / 1000) ** 2;
+  return Math.sqrt(material.terms.reduce((sum, [b, c]) => sum + b * w2 / (w2 - c), 1));
+}
+
+const inRange = (material, nm) => nm >= material.range[0] && nm <= material.range[1];
+
+// Traces a ray through a prism. Angles in radians. At the second face the light
+// is totally reflected when exit is NaN.
+function tracePrism(n, apex, incidence) {
+  const inside1 = Math.asin(Math.sin(incidence) / n);
+  const inside2 = apex - inside1;
+  const exit = Math.asin(n * Math.sin(inside2));
+  return { inside1, inside2, exit, deviation: incidence + exit - apex };
+}
+
+function minimumDeviation(n, apex) {
+  const incidence = Math.asin(n * Math.sin(apex / 2));
+  return { incidence, deviation: 2 * incidence - apex };
+}
+
+// Smallest incidence that still gets light out of the second face, or NaN if none does.
+function smallestIncidence(n, apex) {
+  const critical = Math.asin(1 / n);
+  return apex > 2 * critical ? NaN : Math.asin(n * Math.sin(apex - critical));
+}
+
+const wedgeDeviation = (n, wedge) => Math.asin(n * Math.sin(wedge)) - wedge;
+const wedgeFor = (n, deviation) => Math.atan(Math.sin(deviation) / (n - Math.cos(deviation)));
+
+const $ = id => document.getElementById(id);
+const RAD = Math.PI / 180;
+
+function show(id, number, places, unit) {
+  const known = Number.isFinite(number);
+  $(id).textContent = known ? (Math.abs(number) < 0.5 * 10 ** -places ? 0 : number).toFixed(places) + (unit === '°' ? unit : '') : '–';
+  if (known && unit && unit !== '°') {
+    const small = document.createElement('small');
+    small.textContent = ' ' + unit;
+    $(id).append(small);
+  }
+}
+
+function report(id, text) {
+  $(id).textContent = text;
+  $(id).hidden = !text;
+}
+
+const value = id => $(id).valueAsNumber;
+const ARCMIN = RAD / 60;
+let wedgeSource = 'wedge';
+
+function draw(apex, incidence, path) {
+  const half = apex / 2;
+  const side = Math.min(215 / Math.cos(half), 170 / Math.sin(half));
+  const top = [320, 40];
+  // Point a distance s from the apex down the left (-1) or right (1) face.
+  const face = (s, dir) => [top[0] + dir * s * Math.sin(half), top[1] + s * Math.cos(half)];
+  const corner = [face(side, -1), face(side, 1)];
+  const line = (a, b, kind) => `<path class="${kind}" d="M${a.map(v => v.toFixed(1))} L${b.map(v => v.toFixed(1))}"/>`;
+  const along = ([x, y], angle, length) => [x + length * Math.cos(angle), y - length * Math.sin(angle)];
+  let svg = `<path class="glass" d="M${top} L${corner[0]} L${corner[1]} Z"/>`;
+  if (path) {
+    // Sine rule for where the ray leaves, then scale so both points stay on the faces.
+    const ratio = Math.cos(path.inside1) / Math.cos(path.inside2);
+    const s = side * 0.62 / Math.max(1, ratio);
+    const a = face(s, -1), b = face(s * ratio, 1);
+    const heading = incidence - half; // upward angle of the incoming ray
+    const out = heading - path.deviation;
+    svg += line(along(a, heading, 170), a, 'guide') + line(along(a, heading, -500), a, 'ray') + line(a, b, 'ray') + line(b, along(b, out, 500), 'ray');
+    svg += line(along(a, -half, 45), along(a, -half, -75), 'guide');
+  }
+  $('diagram').innerHTML = svg;
+}
+
+function prismProblem(material, nm, n, apex, incidence) {
+  if (material && !inRange(material, nm)) return `The data for this material covers ${material.range[0]} to ${material.range[1]} nm. Enter a wavelength in that range.`;
+  if (!(n > 1)) return 'Enter a refractive index above 1.';
+  if (!(apex > 0 && apex < Math.PI)) return 'Enter an apex angle between 0 and 180°.';
+  if (!(Math.abs(incidence) < Math.PI / 2)) return 'Enter an angle of incidence between −90 and 90°.';
+  if (Number.isNaN(tracePrism(n, apex, incidence).exit)) {
+    const smallest = smallestIncidence(n, apex);
+    return Number.isNaN(smallest)
+      ? 'The light is totally reflected at the second face at every angle of incidence. Use a smaller apex angle.'
+      : `The light is totally reflected at the second face. Use an incidence above ${(Math.ceil(smallest / RAD * 100) / 100).toFixed(2)}°.`;
+  }
+  return '';
+}
+
+function update() {
+  const material = MATERIALS[$('material').value];
+  const nm = value('wavelength');
+  const n = material ? inRange(material, nm) ? refractiveIndex(material, nm) : NaN : value('index');
+  const apex = value('apex') * RAD, incidence = value('incidence') * RAD;
+  $('index-field').hidden = Boolean(material);
+  $('wavelength').closest('label').hidden = !material;
+  document.querySelectorAll('.spread').forEach(el => { el.hidden = !material; });
+
+  const problem = prismProblem(material, nm, n, apex, incidence);
+  report('message', problem);
+  const path = problem ? null : tracePrism(n, apex, incidence);
+  const minimum = n > 1 && apex > 0 && apex < Math.PI ? minimumDeviation(n, apex) : {};
+  $('use-minimum').disabled = !Number.isFinite(minimum.incidence);
+  show('out-deviation', path?.deviation / RAD, 3, '°');
+  show('out-exit', path?.exit / RAD, 3, '°');
+  show('out-minimum', minimum.deviation / RAD, 3, '°');
+  show('out-at', minimum.incidence / RAD, 3, '°');
+  show('out-n', n > 1 ? n : NaN, 4);
+  draw(apex > 0 && apex < Math.PI ? apex : Math.PI / 3, incidence, path);
+
+  if (material) {
+    const ends = [value('from'), value('to')];
+    const bad = ends.some(end => !inRange(material, end));
+    const at = end => tracePrism(refractiveIndex(material, end), apex, incidence).deviation;
+    const spread = path && !bad ? Math.abs(at(ends[0]) - at(ends[1])) : NaN;
+    show('out-spread', spread / RAD, 3, '°');
+    // Slope of deviation against wavelength, in mrad per nm.
+    const slope = path ? Math.abs(at(nm + 0.01) - at(nm - 0.01)) / 0.02 * 1000 : NaN;
+    show('out-dispersion', slope, 4, 'mrad/nm');
+    $('spread-note').textContent = bad
+      ? `For the angular spread, enter wavelengths between ${material.range[0]} and ${material.range[1]} nm.`
+      : path && Number.isNaN(spread)
+        ? 'One of the two dispersion wavelengths is totally reflected at this incidence, so there is no angular spread to show.'
+        : `Angular spread is the angle between ${ends[0]} and ${ends[1]} nm light after the prism. Angular dispersion is the rate of change at ${nm} nm.`;
+  }
+  updateWedge(n);
+}
+
+function updateWedge(n) {
+  const ready = n > 1;
+  const typed = value(wedgeSource) * ARCMIN;
+  let wedge = NaN, deviation = NaN, problem = '';
+  if (!ready) problem = 'Choose a material and wavelength that work above first.';
+  else if (!(typed >= 0 && typed < Math.PI / 2)) problem = wedgeSource === 'wedge' ? 'Enter a wedge angle of 0 or more, below 90°.' : 'Enter a beam deviation of 0 or more, below 90°.';
+  else {
+    wedge = wedgeSource === 'wedge' ? typed : wedgeFor(n, typed);
+    deviation = wedgeDeviation(n, wedge);
+    // Past the critical angle no wedge gives this deviation.
+    if (Number.isNaN(deviation) || Math.abs(deviation - typed) > 1e-9 && wedgeSource === 'deviation') {
+      problem = 'The light would be totally reflected inside the wedge. Use a smaller angle.';
+      wedge = deviation = NaN;
+    }
+  }
+  report('wedge-message', problem);
+  const other = wedgeSource === 'wedge' ? 'deviation' : 'wedge';
+  const result = (wedgeSource === 'wedge' ? deviation : wedge) / ARCMIN;
+  $(other).value = Number.isFinite(result) ? Number(result.toFixed(3)) : '';
+
+  show('out-wedge', wedge / RAD, 4, '°');
+  show('out-wedge-deviation', deviation / RAD, 4, '°');
+  const positive = id => value(id) >= 0 ? value(id) : NaN;
+  show('out-ttv', positive('diameter') * Math.tan(wedge), 3, 'mm');
+  show('out-shift', positive('distance') * Math.tan(deviation), 3, 'mm');
+  show('out-reflections', Math.asin(n * Math.sin(2 * wedge)) / ARCMIN, 2, 'arcmin');
+}
+
+for (const name of [...Object.keys(MATERIALS), CUSTOM]) $('material').add(new Option(name));
+$('form').addEventListener('input', event => {
+  if (['wedge', 'deviation'].includes(event.target.id)) wedgeSource = event.target.id;
+  update();
+});
+$('form').addEventListener('submit', event => event.preventDefault());
+$('use-minimum').addEventListener('click', () => {
+  const material = MATERIALS[$('material').value];
+  const n = material ? refractiveIndex(material, value('wavelength')) : value('index');
+  $('incidence').value = (minimumDeviation(n, value('apex') * RAD).incidence / RAD).toFixed(3);
+  update();
+});
+update();
+</script>
+</body>
+</html>

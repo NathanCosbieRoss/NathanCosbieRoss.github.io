@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaussian beam calculator</title>
+<meta name="description" content="Focused spot size, divergence and depth of focus for a laser beam and a lens.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  .hint.warn { color: var(--text); }
+  svg { display: block; width: 100%; height: auto; margin-bottom: 16px; }
+  svg text { font-size: 15px; fill: var(--text); }
+  .glass { fill: var(--surface-2); stroke: var(--field); stroke-width: 1.5; }
+  .ray { fill: none; stroke: var(--heading); stroke-width: 2.5; }
+  .guide { fill: none; stroke: var(--muted); stroke-dasharray: 5 5; }
+  .dim { fill: none; stroke: var(--muted); }
+  .beam { fill: var(--heading); fill-opacity: .16; stroke: var(--heading); stroke-width: 1.5; }
+  @media (max-width: 560px) { svg text { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html" aria-current="true">Tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+  <h1>Gaussian beam calculator</h1>
+  <p>Focused spot size, divergence and depth of focus for a laser and a lens</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>Laser</h2>
+      <div class="grid">
+        <label>Wavelength (nm)<input id="wavelength" type="number" step="any" min="0" value="632.8"></label>
+        <label>Beam diameter at waist (mm)<input id="diameter" type="number" step="any" min="0" value="1"></label>
+        <label>Beam quality M²<input id="quality" type="number" step="any" min="1" value="1"></label>
+      </div>
+      <p class="hint">Diameters are 1/e² diameters, which hold 86.5% of the power. The waist is where the beam is narrowest, usually at or near the laser’s output. M² is 1 for a perfect beam.</p>
+    </section>
+    <section>
+      <h2>Lens</h2>
+      <div class="grid">
+        <label>Focal length (mm)<input id="focal" type="number" step="any" min="0" value="100"></label>
+        <label>Waist to lens (mm)<input id="distance" type="number" step="any" value="0"></label>
+        <label>Lens to chosen plane (mm)<input id="plane" type="number" step="any" min="0" value="200"></label>
+      </div>
+    </section>
+  </form>
+
+  <section>
+    <h2>Focused beam</h2>
+    <p id="message" class="message" role="status" hidden></p>
+    <svg id="diagram" viewBox="0 0 640 230" role="img" aria-label="Shape of the beam near its focus"></svg>
+    <dl class="results">
+      <div><dt>Spot diameter</dt><dd id="out-spot"></dd></div>
+      <div><dt>Depth of focus</dt><dd id="out-depth"></dd></div>
+      <div><dt>Depth for 5% growth</dt><dd id="out-depth5"></dd></div>
+      <div><dt>Full divergence angle</dt><dd id="out-divergence"></dd></div>
+      <div><dt>Focus distance from lens</dt><dd id="out-focus"></dd></div>
+      <div><dt>Diameter at chosen plane</dt><dd id="out-plane"></dd></div>
+    </dl>
+    <p class="hint">Depth of focus is the full length over which the spot diameter stays within √2 (1.41 times) of its smallest value, which is twice the Rayleigh range.</p>
+    <p class="hint warn" id="steep" hidden>This beam focuses at a steep angle, where these formulas become inaccurate. Expect the real spot to be larger.</p>
+  </section>
+
+  <section>
+    <h2>Beam before the lens</h2>
+    <dl class="results">
+      <div><dt>Full divergence angle</dt><dd id="out-divergence-in"></dd></div>
+      <div><dt>Rayleigh range</dt><dd id="out-rayleigh-in"></dd></div>
+      <div><dt>Diameter at the lens</dt><dd id="out-at-lens"></dd></div>
+      <div><dt>Clear aperture for 99%</dt><dd id="out-aperture"></dd></div>
+    </dl>
+    <p class="hint">Clear aperture for 99% is the open lens diameter that lets 99% of a perfect beam’s power through. A smaller lens clips the beam and gives a larger spot.</p>
+  </section>
+
+  <footer>
+    For a thin lens with no aberration, in air. A real lens, especially a spherical one used at a low f-number, can give a larger spot.
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const RAD = Math.PI / 180;
+
+function show(id, number, places, unit) {
+  const known = Number.isFinite(number);
+  $(id).textContent = known ? (Math.abs(number) < 0.5 * 10 ** -places ? 0 : number).toFixed(places) + (unit === '°' ? unit : '') : '–';
+  if (known && unit && unit !== '°') {
+    const small = document.createElement('small');
+    small.textContent = ' ' + unit;
+    $(id).append(small);
+  }
+}
+
+function report(id, text) {
+  $(id).textContent = text;
+  $(id).hidden = !text;
+}
+
+// Lengths in mm, angles in radians. A beam is its waist diameter and Rayleigh range.
+const rayleigh = (diameter, wavelength, quality) => Math.PI * diameter ** 2 / (4 * quality * wavelength);
+const diameterAt = (diameter, range, z) => diameter * Math.hypot(1, z / range);
+// The far-field angle, from the paraxial slope of the beam edge.
+const divergence = (diameter, range) => 2 * Math.atan(diameter / 2 / range);
+
+// Self's formulas for a Gaussian beam through a thin lens. distance runs from the
+// input waist to the lens, and focus from the lens to the new waist.
+function focusBeam({ diameter, wavelength, quality, focal, distance }) {
+  const range = rayleigh(diameter, wavelength, quality);
+  const offset = distance - focal;
+  const magnification = focal / Math.hypot(offset, range);
+  return {
+    range,
+    spot: diameter * magnification,
+    spotRange: range * magnification ** 2,
+    focus: focal + offset * magnification ** 2,
+  };
+}
+
+// Picks a readable unit for a length in mm or an angle in radians.
+function showLength(id, mm) {
+  const size = Math.abs(mm);
+  if (size < 1) show(id, mm * 1000, size < 0.1 ? 2 : 1, 'µm');
+  else if (size < 10000) show(id, mm, size < 100 ? 3 : 1, 'mm');
+  else show(id, mm / 1000, size < 1e6 ? 2 : 0, 'm');
+}
+function showAngle(id, angle) {
+  if (angle < 0.2) show(id, angle * 1000, 3, 'mrad');
+  else show(id, angle / RAD, 2, '°');
+}
+
+function draw(beam) {
+  if (!beam) { $('diagram').innerHTML = ''; return; }
+  // The shape near the focus is the same hyperbola for every beam, so only labels change.
+  const middle = 100, waist = 24, step = 85;
+  const edge = side => Array.from({ length: 61 }, (_, i) => {
+    const z = (i - 30) / 10;
+    return `${(320 + z * step).toFixed(1)},${(middle + side * waist * Math.hypot(1, z)).toFixed(1)}`;
+  });
+  const text = id => $(id).textContent;
+  $('diagram').innerHTML = `
+    <path class="beam" d="M${edge(-1).join(' L')} L${edge(1).reverse().join(' L')} Z"/>
+    <path class="guide" d="M${320 - step},40 V196 M${320 + step},40 V196"/>
+    <path class="dim" d="M320,${middle - waist} V${middle + waist} M314,${middle - waist} h12 M314,${middle + waist} h12 M${320 - step},186 h${2 * step}"/>
+    <text x="320" y="30" text-anchor="middle">Spot ${text('out-spot')}</text>
+    <text x="320" y="218" text-anchor="middle">Depth of focus ${text('out-depth')}</text>`;
+}
+
+function findProblem(beam) {
+  if (!(beam.wavelength > 0)) return 'Enter a wavelength.';
+  if (!(beam.diameter > 0)) return 'Enter a beam diameter.';
+  if (!(beam.quality >= 1)) return 'M² can’t be below 1. Use 1 for a perfect beam.';
+  if (!(beam.focal > 0)) return 'Enter a positive focal length. A diverging lens has no real focus.';
+  if (!Number.isFinite(beam.distance)) return 'Enter the distance from the waist to the lens, or 0 if the waist is at the lens.';
+  if (focusBeam(beam).focus <= 0) return 'The beam is still spreading after this lens, so it has no real focus. Move the lens further from the waist or use a shorter focal length.';
+  return '';
+}
+
+function update() {
+  const value = id => $(id).valueAsNumber;
+  const input = {
+    wavelength: value('wavelength') * 1e-6, diameter: value('diameter'), quality: value('quality'),
+    focal: value('focal'), distance: value('distance'),
+  };
+  const problem = findProblem(input);
+  report('message', problem);
+
+  const known = input.wavelength > 0 && input.diameter > 0 && input.quality >= 1;
+  const range = known ? rayleigh(input.diameter, input.wavelength, input.quality) : NaN;
+  const atLens = diameterAt(input.diameter, range, input.distance);
+  showAngle('out-divergence-in', divergence(input.diameter, range));
+  showLength('out-rayleigh-in', range);
+  showLength('out-at-lens', atLens);
+  // Power through a radius a is 1 - exp(-2a²/w²).
+  showLength('out-aperture', atLens * Math.sqrt(Math.log(100) / 2));
+
+  const beam = problem ? null : focusBeam(input);
+  const plane = value('plane');
+  const angle = beam ? divergence(beam.spot, beam.spotRange) : NaN;
+  showLength('out-spot', beam?.spot);
+  showLength('out-depth', 2 * beam?.spotRange);
+  showLength('out-depth5', 2 * beam?.spotRange * Math.sqrt(1.05 ** 2 - 1));
+  showAngle('out-divergence', angle);
+  showLength('out-focus', beam?.focus);
+  showLength('out-plane', beam && plane >= 0 ? diameterAt(beam.spot, beam.spotRange, plane - beam.focus) : NaN);
+  $('steep').hidden = !(angle > 0.6);
+  draw(beam);
+}
+
+$('form').addEventListener('input', update);
+$('form').addEventListener('submit', event => event.preventDefault());
+update();
+</script>
+</body>
+</html>

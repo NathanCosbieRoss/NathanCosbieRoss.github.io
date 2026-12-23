@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rainbow sorter</title>
+<meta name="description" content="A puzzle game: turn glass prisms to split white light and send each colour to its matching target.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --on-heading: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --on-heading: #181b22;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 18px; font-weight: 600; color: var(--heading); }
+  h3 { font-size: 15px; font-weight: 600; color: var(--heading); margin-bottom: 8px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) 284px; grid-template-rows: auto 1fr; gap: 14px 24px; }
+  .play { grid-row: 1 / 3; }
+  #intro { margin-top: 4px; color: var(--muted); }
+  .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-top: 12px; }
+  .status p { font-variant-numeric: tabular-nums; }
+  .status .won { font-weight: 600; color: var(--heading); }
+  button {
+    min-height: 40px; padding: 0 12px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  button:hover { background: var(--surface-2); }
+  button.primary { color: var(--on-heading); background: var(--heading); border-color: var(--heading); font-weight: 600; white-space: nowrap; }
+  button:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .key { list-style: none; padding: 0; display: grid; gap: 10px; }
+  .key li { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: start; font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .key svg { width: 40px; height: 40px; border-radius: 5px; background: #11141c; }
+  .key b { font-weight: 600; color: var(--text); }
+  .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin-top: 12px; }
+  .levels button { min-height: 44px; padding: 0; font-variant-numeric: tabular-nums; }
+  .levels .done { background: var(--surface-2); border-color: transparent; }
+  .levels .done::after { content: ' ✓'; }
+  .levels [aria-current] { color: var(--on-heading); background: var(--heading); border-color: var(--heading); }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 12px; }
+  #wrap { position: relative; border-radius: 8px; overflow: hidden; background: #0c0e15; }
+  #beams { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #board { position: relative; display: block; width: 100%; background: none; border-radius: 0; user-select: none; -webkit-user-select: none; }
+  .piece { cursor: grab; outline: none; touch-action: none; }
+  .piece:active { cursor: grabbing; }
+  .piece .pad { fill: #fff; fill-opacity: 0; stroke: #4a5470; stroke-width: 1.5; stroke-dasharray: 3 5; }
+  .piece:hover .pad { fill-opacity: .05; }
+  .piece.chosen .pad { stroke: #ffc107; stroke-dasharray: none; }
+  .piece:focus-visible .pad { stroke-width: 4; }
+  .won .piece { cursor: default; }
+  .turner { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 18px; }
+  .turner button { padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  button:disabled { opacity: .5; cursor: default; }
+  @media (max-width: 720px) {
+    .game { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .play { grid-row: auto; }
+    .about { order: -1; }
+    section { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html">Tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html" aria-current="true">Games</a>
+  </nav>
+  <h1>Rainbow sorter</h1>
+  <p>Turn the prisms to send each colour to its target</p>
+</div></header>
+
+<main>
+  <section class="game">
+    <div class="play">
+      <div id="wrap">
+        <canvas id="beams" aria-hidden="true"></canvas>
+        <svg id="board" viewBox="0 0 640 480" role="group" aria-label="Puzzle board"></svg>
+      </div>
+      <div class="status">
+        <p id="status" role="status"></p>
+        <button id="next" class="primary" type="button" hidden>Next level</button>
+      </div>
+    </div>
+    <div class="about">
+      <h2 id="title"></h2>
+      <p id="intro"></p>
+    </div>
+    <div>
+      <h3 id="chosen"></h3>
+      <div class="turner" role="group" aria-labelledby="chosen">
+        <button type="button" data-by="-10" aria-label="Turn left 10 degrees">↺ 10°</button>
+        <button type="button" data-by="-1" aria-label="Turn left 1 degree">↺ 1°</button>
+        <button type="button" data-by="1" aria-label="Turn right 1 degree">1° ↻</button>
+        <button type="button" data-by="10" aria-label="Turn right 10 degrees">10° ↻</button>
+      </div>
+      <div class="actions">
+        <button id="hint" type="button">Hint</button>
+        <button id="restart" type="button">Restart</button>
+      </div>
+      <h3>On this board</h3>
+      <ul class="key" id="key"></ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Levels</h2>
+    <div class="levels" id="levels"></div>
+    <p class="hint">Play them in any order. Finished levels are remembered in this browser.</p>
+  </section>
+
+  <section>
+    <h2>Is the light real?</h2>
+    <p class="hint">The angles are. Light is bent at each glass surface by Snell's law, using the published dispersion of Schott N-SF11 (flint) and N-BK7 (crown), and it is reflected inside the glass when it meets a face too steeply to get out. The faint reflections that real prism faces also give are left out.</p>
+  </section>
+</main>
+
+<script>
+'use strict';
+// ENGINE START
+const WIDTH = 640, HEIGHT = 480, TARGET = 13, BLOCK = 20, REACH = 38; // REACH: centre of a piece to its furthest corner
+// The colours that count, as letter: wavelength in nm. White light is all of a level's colours together.
+const WAVES = { R: 650, Y: 580, G: 530, B: 470, V: 420 };
+
+// Sellmeier: n² = 1 + Σ B·λ² / (λ² − C), with λ in µm.
+const GLASS = {
+  flint: [[1.73759695, 0.013188707], [0.313747346, 0.0623068142], [1.89878101, 155.23629]],  // N-SF11
+  crown: [[1.03961212, 0.00600069867], [0.231792344, 0.0200179144], [1.01046945, 103.560653]], // N-BK7
+};
+function glassIndex(glass, nm) {
+  const l2 = (nm / 1000) ** 2;
+  return Math.sqrt(1 + GLASS[glass].reduce((sum, [b, c]) => sum + b * l2 / (l2 - c), 0));
+}
+
+const polar = (x, y, degrees, r) => [x + r * Math.cos(degrees * Math.PI / 180), y + r * Math.sin(degrees * Math.PI / 180)];
+
+// The straight faces of every piece, block and board edge, each with an outward normal.
+function facesOf(level, angles) {
+  const faces = [];
+  const polygon = (corners, cx, cy, what) => corners.forEach(([ax, ay], i) => {
+    const [bx, by] = corners[(i + 1) % corners.length], length = Math.hypot(bx - ax, by - ay);
+    let nx = (by - ay) / length, ny = (ax - bx) / length;
+    if (nx * (ax - cx) + ny * (ay - cy) < 0) { nx = -nx; ny = -ny; }
+    faces.push({ ax, ay, ex: bx - ax, ey: by - ay, nx, ny, ...what });
+  });
+  level.pieces.forEach((p, i) => {
+    if (p.type === 'mirror') {
+      const [ax, ay] = polar(p.x, p.y, angles[i], REACH), [bx, by] = polar(p.x, p.y, angles[i] + 180, REACH);
+      faces.push({ ax, ay, ex: bx - ax, ey: by - ay, nx: (by - ay) / (2 * REACH), ny: (ax - bx) / (2 * REACH), kind: 'mirror', piece: i });
+    } else polygon([-90, 30, 150].map(a => polar(p.x, p.y, a + angles[i], REACH)), p.x, p.y, { kind: 'glass', glass: p.type, piece: i });
+  });
+  const box = (x, y, w, h) => [[x - w, y - h], [x + w, y - h], [x + w, y + h], [x - w, y + h]];
+  for (const b of level.blocks) polygon(box(b.x, b.y, BLOCK, BLOCK), b.x, b.y, { kind: 'stop' });
+  polygon(box(WIDTH / 2, HEIGHT / 2, WIDTH / 2, HEIGHT / 2), WIDTH / 2, HEIGHT / 2, { kind: 'edge' });
+  return faces;
+}
+
+// Follows one wavelength from a lamp. Returns the corners of its path, the pieces it met and what stopped it.
+function follow(level, faces, lamp, nm) {
+  let [x, y] = polar(lamp.x, lamp.y, lamp.dir, 20);
+  let dx = Math.cos(lamp.dir * Math.PI / 180), dy = Math.sin(lamp.dir * Math.PI / 180);
+  const points = [[x, y]], met = new Set();
+  for (let bounce = 0; bounce < 40; bounce++) {
+    let t = Infinity, face = null, target = -1;
+    for (const f of faces) {
+      const cross = dx * f.ey - dy * f.ex;
+      if (Math.abs(cross) < 1e-12) continue;
+      const wx = f.ax - x, wy = f.ay - y;
+      const along = (wx * f.ey - wy * f.ex) / cross, on = (wx * dy - wy * dx) / cross;
+      if (along > 1e-6 && along < t && on >= 0 && on <= 1) { t = along; face = f; }
+    }
+    level.targets.forEach((g, i) => {
+      const wx = g.x - x, wy = g.y - y, near = wx * dx + wy * dy, off2 = wx * wx + wy * wy - near * near;
+      if (off2 > TARGET * TARGET) return;
+      const along = near - Math.sqrt(TARGET * TARGET - off2);
+      if (along > 0 && along < t) { t = along; target = i; }
+    });
+    if (!isFinite(t)) break;
+    x += dx * t; y += dy * t;
+    points.push([x, y]);
+    if (target >= 0) return { points, met, target };
+    if (face.kind === 'stop' || face.kind === 'edge') return { points, met, target: -1, edge: face.kind === 'edge' };
+    met.add(face.piece);
+    const cos = dx * face.nx + dy * face.ny; // below 0 going in, above 0 coming out
+    if (face.kind === 'glass') {
+      const n = glassIndex(face.glass, nm), ratio = cos < 0 ? 1 / n : n;
+      const rest = 1 - ratio * ratio * (1 - cos * cos);
+      if (rest >= 0) {
+        const k = Math.sign(cos) * Math.sqrt(rest) - ratio * cos;
+        dx = ratio * dx + k * face.nx; dy = ratio * dy + k * face.ny;
+        continue;
+      }
+    }
+    dx -= 2 * cos * face.nx; dy -= 2 * cos * face.ny; // mirror, or total internal reflection
+  }
+  return { points, met, target: -1 };
+}
+
+// The light arriving at each target, as a sorted string of colour letters, and whether that solves the level.
+const sorted = set => Object.keys(WAVES).filter(c => set.has(c)).join('');
+const wanted = (level, target) => target.colour === 'W' ? level.colours : target.colour;
+function solve(level, angles) {
+  const faces = facesOf(level, angles), got = level.targets.map(() => new Set()), rays = [];
+  for (const lamp of level.lamps) for (const c of level.colours) {
+    const ray = follow(level, faces, lamp, WAVES[c]);
+    if (ray.target >= 0) got[ray.target].add(c);
+    rays.push({ colour: c, ...ray });
+  }
+  const received = got.map(sorted);
+  return { faces, rays, received, won: received.every((r, i) => r === wanted(level, level.targets[i])) };
+}
+// ENGINE END
+
+// Lamps are [x, y, direction], targets [colour, x, y], blocks [x, y], pieces [type, x, y, start angle, solved angle].
+// Angles are in degrees, clockwise. Other positions can solve a level too.
+const LEVELS = [
+  ['RGB',[[26,79,-5]],[['R',613,425]],[],[['f',391,57,109,27]]],
+  ['RGB',[[26,129,-30]],[['R',521,284],['G',568,346],['B',613,418]],[],[['f',179,53,56,119]]],
+  ['RGB',[[26,326,30]],[['G',569,74],['B',589,33]],[[500,388],[560,367],[158,213]],[['f',151,394,90,55]]],
+  ['RGB',[[26,251,20]],[['R',487,32],['G',488,95],['B',444,65]],[],[['f',407,385,114,51],['f',537,228,26,100]]],
+  ['RGB',[[88,454,-70]],[['R',584,155],['G',574,120],['B',519,187]],[],[['f',188,193,1,81],['m',445,177,12,167]]],
+  ['RGB',[[73,26,90]],[['R',491,361],['G',590,312],['B',512,316]],[[543,99],[439,264]],[['c',76,317,48,13],['f',173,426,106,80]]],
+  ['RGB',[[26,197,10]],[['W',577,428]],[[484,336],[548,200]],[['f',380,264,13,40],['f',420,393,30,111]]],
+  ['RGB',[[26,417,-5]],[['R',603,49],['G',480,34],['B',442,39]],[[262,135],[273,238],[387,135]],[['f',480,369,117,26],['f',543,113,34,63]]],
+  ['RYGBV',[[26,242,30]],[['R',464,35],['Y',605,131],['G',415,384],['B',374,414],['V',430,240]],[],[['f',213,339,25,58],['f',486,140,52,98]]],
+  ['RGB',[[26,182,-25]],[['R',605,316],['G',493,431],['B',590,416]],[[171,330],[291,294]],[['f',302,62,103,11],['m',522,269,138,70],['m',525,373,132,68]]],
+  ['RGB',[[26,390,20]],[['R',231,33],['G',222,85],['B',592,434]],[[390,410],[117,363],[398,360]],[['f',148,423,99,47],['f',307,262,31,107],['c',536,350,95,46]]],
+  ['RGB',[[281,26,110],[26,191,30]],[['R',608,305],['G',527,312],['B',361,453]],[[78,51],[120,375]],[['f',216,234,95,22],['f',373,384,99,70]]],
+  ['RYGBV',[[96,454,-110]],[['R',420,191],['Y',326,27],['G',561,65],['B',422,91],['V',400,62]],[[206,321],[346,401]],[['f',58,324,117,41],['m',219,171,23,150],['f',285,83,12,63]]],
+  ['RGB',[[26,103,-25]],[['R',272,374],['G',567,351],['B',521,446]],[[188,336],[88,287],[119,179]],[['f',128,64,53,7],['f',401,288,99,39],['f',495,362,41,3]]],
+  ['RYGBV',[[137,26,110]],[['R',586,265],['Y',598,442],['G',236,408],['B',92,361],['V',34,333]],[[32,404],[549,449]],[['f',78,219,98,20],['f',204,334,23,52],['m',541,141,174,24]]],
+  ['RYGBV',[[26,351,30]],[['R',424,35],['Y',499,83],['G',603,127],['B',156,82],['V',347,47]],[[410,315],[603,365]],[['f',154,420,1,61],['f',256,336,16,111],['m',239,163,176,112],['c',408,103,37,111]]],
+].map(([colours, lamps, targets, blocks, pieces]) => ({
+  colours,
+  lamps: lamps.map(([x, y, dir]) => ({ x, y, dir })),
+  targets: targets.map(([colour, x, y]) => ({ colour, x, y })),
+  blocks: blocks.map(([x, y]) => ({ x, y })),
+  pieces: pieces.map(([type, x, y, start, solution]) => ({ type: { f: 'flint', c: 'crown', m: 'mirror' }[type], x, y, start, solution })),
+}));
+
+const INTROS = {
+  1: 'Drag around the prism to turn it. Put the red line on the red target. Drag further out for finer control.',
+  2: 'One prism, three targets. The blue end of the rainbow always bends most.',
+  4: 'Light that has been split can be bent again. A second prism can spread the colours further.',
+  5: 'New piece: a mirror. Turn it by 1° and the light swings by 2°.',
+  6: 'New piece: a crown glass prism. It steers the light with much less spreading.',
+  7: 'Now in reverse: bring the colours back together to make white, as Isaac Newton did.',
+  8: 'The colours can take different routes.',
+  9: 'Five colours to sort.',
+  12: 'Two lamps, and each one makes its own rainbow. Either can light a target.',
+};
+const COLOURS = { R: '#ff4b4b', Y: '#ffd93b', G: '#3fdd6c', B: '#4c97ff', V: '#b678ff', W: '#ffffff' };
+const NAMES = { R: 'red', Y: 'yellow', G: 'green', B: 'blue', V: 'violet', W: 'white' };
+const KEY = {
+  lamp: ['White lamp', 'Fixed. The bright lines are the colours to sort.'],
+  target: ['Target', 'Fixed. It must get the colour on its label and no other bright line.'],
+  white: ['White target', 'Fixed. It must get every bright line at once.'],
+  flint: ['Flint prism', 'Bends light a lot and spreads the colours widely.'],
+  crown: ['Crown prism', 'Bends light less and hardly spreads it.'],
+  mirror: ['Mirror', 'Reflects every colour the same way, from both sides.'],
+  block: ['Block', 'Stops the light.'],
+};
+const $ = id => document.getElementById(id);
+const repeatOf = piece => piece.type === 'mirror' ? 180 : 120; // turning this far makes no difference
+const nameOf = i => {
+  const same = level.pieces.filter(p => p.type === level.pieces[i].type);
+  return KEY[level.pieces[i].type][0] + (same.length > 1 ? ' ' + (same.indexOf(level.pieces[i]) + 1) : '');
+};
+
+let number = 1, level, angles, chosen, hinted, won;
+let progress = {};
+try { progress = JSON.parse(localStorage.getItem('rainbow-sorter')) || {}; } catch { /* storage is blocked, so play without it */ }
+
+function shape(kind, colour) {
+  const triangle = [-90, 30, 150].map(a => polar(0, 0, a, REACH).map(v => v.toFixed(2)).join(' ')).join('L');
+  switch (kind) {
+    case 'flint': return `<path d="M${triangle}Z" fill="#8fc7ff" fill-opacity=".2" stroke="#a9d4ff" stroke-width="2" stroke-linejoin="round"/>`;
+    case 'crown': return `<path d="M${triangle}Z" fill="#7be0b8" fill-opacity=".14" stroke="#8ce8c4" stroke-width="2" stroke-dasharray="7 4" stroke-linejoin="round"/>`;
+    case 'mirror': return `<rect x="${-REACH}" y="-3" width="${2 * REACH}" height="6" rx="2" fill="#c9d2e3"/><path d="M${-REACH} 0H${REACH}" stroke="#6d7890" stroke-width="1.5"/>`;
+    case 'block': return `<rect x="${-BLOCK}" y="${-BLOCK}" width="${2 * BLOCK}" height="${2 * BLOCK}" rx="3" fill="#4a5268"/><path d="M-13 -13L13 13M13 -13L-13 13" stroke="#363d50" stroke-width="3"/>`;
+    case 'lamp': return '<rect x="-20" y="-12" width="32" height="24" rx="4" fill="#5b6680"/><rect x="12" y="-7" width="9" height="14" rx="2" fill="#fff"/>';
+    case 'target': return `<circle r="${TARGET - 1.5}" fill="#0c0e15" stroke="${COLOURS[colour]}" stroke-width="3"/><circle class="fill" r="${TARGET}" fill="${COLOURS[colour]}" opacity="0"/><text class="letter" y="5" font-size="14" font-weight="700" text-anchor="middle" fill="${COLOURS[colour]}">${colour}</text>`;
+  }
+}
+
+function load(n) {
+  number = n;
+  level = LEVELS[n - 1];
+  const place = p => `translate(${p.x} ${p.y})`;
+  $('board').innerHTML =
+    level.blocks.map(b => `<g transform="${place(b)}">${shape('block')}</g>`).join('') +
+    level.lamps.map(l => `<g transform="${place(l)} rotate(${l.dir})" role="img" aria-label="White lamp">${shape('lamp')}</g>`).join('') +
+    level.targets.map((t, i) => `<g id="target${i}" transform="${place(t)}" role="img">${shape('target', t.colour)}</g>`).join('') +
+    '<g id="ends" font-size="12" font-weight="700" text-anchor="middle" aria-hidden="true"></g>' +
+    level.pieces.map((p, i) => `<g class="piece" data-i="${i}" tabindex="0" role="slider" aria-label="${nameOf(i)}" aria-valuemin="0" aria-valuemax="${repeatOf(p) - 1}" transform="${place(p)}"><circle class="pad" r="${REACH + 3}"/><g id="optic${i}">${shape(p.type)}</g></g>`).join('');
+  $('title').textContent = `Level ${n}`;
+  $('intro').textContent = INTROS[n] || '';
+  $('intro').hidden = !INTROS[n];
+  const kinds = ['lamp', ...(level.targets.some(t => t.colour !== 'W') ? ['target'] : []), ...(level.targets.some(t => t.colour === 'W') ? ['white'] : []),
+    ...['flint', 'crown', 'mirror'].filter(k => level.pieces.some(p => p.type === k)), ...(level.blocks.length ? ['block'] : [])];
+  $('key').innerHTML = kinds.map(k => {
+    const picture = k === 'white' ? shape('target', 'W') : shape(k, k === 'target' ? level.targets.find(t => t.colour !== 'W').colour : '');
+    const view = ['flint', 'crown', 'mirror'].includes(k) ? '-46 -46 92 92' : '-28 -28 56 56';
+    return `<li><svg viewBox="${view}" aria-hidden="true">${picture}</svg><span><b>${KEY[k][0]}</b><br>${KEY[k][1]}</span></li>`;
+  }).join('');
+  restart();
+}
+
+function restart() {
+  angles = level.pieces.map(p => p.start);
+  hinted = false; won = false;
+  choose(0);
+  draw();
+  drawLevels();
+}
+
+function choose(i) {
+  chosen = i;
+  for (const g of $('board').querySelectorAll('.piece')) g.classList.toggle('chosen', +g.dataset.i === i);
+  $('chosen').textContent = level.pieces.length > 1 ? `Turn: ${nameOf(i)}` : 'Turn the prism';
+}
+
+// Rough screen colour of a wavelength, as [red, green, blue] from 0 to 1.
+function rgb(nm) {
+  const ramp = (a, b) => Math.min(1, Math.max(0, (nm - a) / (b - a)));
+  const fade = nm < 430 ? .5 + .5 * ramp(400, 430) : nm > 650 ? 1 - .5 * ramp(650, 680) : 1;
+  const r = nm < 440 ? .75 * ramp(445, 400) : ramp(510, 580), g = nm < 510 ? ramp(440, 490) : ramp(645, 580), b = ramp(510, 490);
+  return [r * fade, g * fade, b * fade];
+}
+const FAN = Array.from({ length: 93 }, (_, i) => { const nm = 404 + i * 2.8; return { nm, rgb: rgb(nm) }; });
+
+function drawBeams(result) {
+  const canvas = $('beams'), width = Math.round($('wrap').clientWidth * Math.min(devicePixelRatio || 1, 2));
+  if (!width) return;
+  canvas.width = width; canvas.height = Math.round(width * HEIGHT / WIDTH);
+  const g = canvas.getContext('2d');
+  g.scale(width / WIDTH, width / WIDTH);
+  g.lineJoin = 'round';
+  g.globalCompositeOperation = 'lighter'; // overlapping colours add up to white, as light does
+  const line = points => { g.beginPath(); points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+  g.lineWidth = 4;
+  for (const lamp of level.lamps) for (const { nm, rgb } of FAN) {
+    g.strokeStyle = `rgba(${rgb.map(v => Math.round(v * 255)).join()}, .13)`;
+    line(follow(level, result.faces, lamp, nm).points);
+  }
+  for (const ray of result.rays) {
+    g.strokeStyle = COLOURS[ray.colour];
+    g.globalAlpha = .22; g.lineWidth = 8; line(ray.points);
+    g.globalAlpha = 1; g.lineWidth = 2.5; line(ray.points);
+  }
+}
+
+function draw() {
+  const result = solve(level, angles);
+  level.pieces.forEach((p, i) => {
+    $('optic' + i).setAttribute('transform', `rotate(${angles[i]})`);
+    const value = ((angles[i] % repeatOf(p)) + repeatOf(p)) % repeatOf(p), g = $('board').querySelector(`[data-i="${i}"]`);
+    g.setAttribute('aria-valuenow', value);
+    g.setAttribute('aria-valuetext', value + '°');
+  });
+  let lit = 0;
+  level.targets.forEach((t, i) => {
+    const on = result.received[i] === wanted(level, t), g = $('target' + i);
+    lit += on;
+    g.querySelector('.fill').setAttribute('opacity', on ? 1 : 0);
+    g.querySelector('.letter').setAttribute('fill', on ? '#0c0e15' : COLOURS[t.colour]);
+    const getting = [...result.received[i]].map(c => NAMES[c]).join(', ') || 'no light';
+    g.setAttribute('aria-label', `${NAMES[t.colour]} target, ${on ? 'lit' : 'getting ' + getting}`);
+  });
+  // Name each colour where it leaves the board, unless several leave together.
+  const ends = result.rays.filter(r => r.edge).map(r => ({ colour: r.colour, at: r.points[r.points.length - 1] }));
+  $('ends').innerHTML = ends.filter((e, i) => ends.every((o, j) => i === j || Math.hypot(e.at[0] - o.at[0], e.at[1] - o.at[1]) > 13)).map(({ colour, at: [x, y] }) =>
+    `<text x="${Math.min(WIDTH - 9, Math.max(9, x)).toFixed(1)}" y="${Math.min(HEIGHT - 5, Math.max(13, y + 4)).toFixed(1)}" fill="${COLOURS[colour]}" stroke="#0c0e15" stroke-width="4" paint-order="stroke">${colour}</text>`).join('');
+  drawBeams(result);
+
+  if (result.won && !won && !dragging) {
+    won = true;
+    progress[number] = 1;
+    try { localStorage.setItem('rainbow-sorter', JSON.stringify(progress)); } catch { /* storage is blocked */ }
+    drawLevels();
+  }
+  const all = Object.keys(progress).length === LEVELS.length;
+  const status = won ? (hinted ? 'Solved with a hint.' : 'Solved.') + (all ? ' That is every level finished.' : '')
+    : result.won ? 'All lit. Let go to finish.' : `${lit} of ${level.targets.length} ${level.targets.length === 1 ? 'target' : 'targets'} lit`;
+  if ($('status').textContent !== status) $('status').textContent = status;
+  $('status').classList.toggle('won', won);
+  $('board').classList.toggle('won', won);
+  $('next').hidden = !won || number === LEVELS.length;
+  $('hint').disabled = won;
+  for (const b of document.querySelectorAll('.turner button')) b.disabled = won;
+}
+
+function drawLevels() {
+  $('levels').innerHTML = LEVELS.map((_, i) => {
+    const n = i + 1, done = n in progress;
+    return `<button type="button" data-level="${n}" class="${done ? 'done' : ''}" ${n === number ? 'aria-current="true"' : ''} aria-label="Level ${n}${done ? ', finished' : ''}">${n}</button>`;
+  }).join('');
+}
+
+function turn(i, by) {
+  if (won) return;
+  choose(i);
+  angles[i] += by;
+  draw();
+}
+
+let dragging = null;
+const board = $('board');
+// Direction from a piece's centre to the pointer, in degrees.
+function bearing(e, piece) {
+  const box = board.getBoundingClientRect(), scale = WIDTH / box.width;
+  return Math.atan2((e.clientY - box.top) * scale - piece.y, (e.clientX - box.left) * scale - piece.x) * 180 / Math.PI;
+}
+board.addEventListener('pointerdown', e => {
+  const g = e.target.closest('[data-i]');
+  if (!g || won || dragging || e.button) return;
+  const i = +g.dataset.i;
+  choose(i);
+  dragging = { i, id: e.pointerId, from: bearing(e, level.pieces[i]), exact: angles[i] };
+  board.setPointerCapture(e.pointerId);
+});
+board.addEventListener('pointermove', e => {
+  if (!dragging || e.pointerId !== dragging.id) return;
+  const now = bearing(e, level.pieces[dragging.i]);
+  dragging.exact += ((now - dragging.from + 540) % 360) - 180;
+  dragging.from = now;
+  const angle = Math.round(dragging.exact);
+  if (angle !== angles[dragging.i]) { angles[dragging.i] = angle; draw(); }
+});
+for (const type of ['pointerup', 'pointercancel']) board.addEventListener(type, e => {
+  if (!dragging || e.pointerId !== dragging.id) return;
+  dragging = null;
+  draw();
+});
+board.addEventListener('focusin', e => { const g = e.target.closest('[data-i]'); if (g) choose(+g.dataset.i); });
+board.addEventListener('keydown', e => {
+  const g = e.target.closest('[data-i]');
+  const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+  if (!g || !by) return;
+  e.preventDefault();
+  turn(+g.dataset.i, by * (e.shiftKey && Math.abs(by) === 1 ? 10 : 1));
+});
+for (const b of document.querySelectorAll('.turner button')) b.addEventListener('click', () => turn(chosen, +b.dataset.by));
+$('restart').addEventListener('click', restart);
+$('hint').addEventListener('click', () => {
+  // Shortest turn to the known answer, for the first piece that is not there yet.
+  const away = level.pieces.map((p, i) => { const r = repeatOf(p), k = (((p.solution - angles[i]) % r) + r) % r; return k > r / 2 ? k - r : k; });
+  const i = away.findIndex(k => k);
+  if (i < 0 || won) return;
+  hinted = true;
+  turn(i, away[i]);
+});
+$('next').addEventListener('click', () => {
+  load(number + 1);
+  $('wrap').scrollIntoView({ block: 'nearest' });
+  board.querySelector('[data-i]').focus({ preventScroll: true });
+});
+$('levels').addEventListener('click', e => {
+  const b = e.target.closest('[data-level]');
+  if (!b) return;
+  load(+b.dataset.level);
+  $('wrap').scrollIntoView({ block: 'nearest' });
+});
+new ResizeObserver(() => drawBeams(solve(level, angles))).observe($('wrap'));
+
+load(LEVELS.findIndex((_, i) => !(i + 1 in progress)) + 1 || 1);
+</script>
+</body>
+</html>

@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Total internal reflection</title>
+<meta name="description" content="Tilt a beam and see when light stops escaping, then watch the same effect at work in a prism and an optical fibre.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58;
+    --glass: #a9c4e6; --outer: #dcebf5; --light: #c81e14; --escape: #1d4ed8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2;
+      --glass: #3b5272; --outer: #2a3a49; --light: #ff8a7a; --escape: #7fb0ff;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; padding: 10px 0; }
+  header > div { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+  h1 { font-size: 22px; font-weight: 600; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  button, select, input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; }
+  :focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  button { min-height: 36px; padding: 4px 12px; cursor: pointer; color: var(--heading); }
+  button:hover { background: var(--surface-2); }
+  button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  #views { display: flex; flex-wrap: wrap; gap: 6px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: end; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  label select, label input[type=range] { display: block; height: 36px; margin-top: 3px; max-width: 100%; }
+  select { padding: 0 8px; }
+  input[type=range] { width: 260px; padding: 0; accent-color: var(--heading); border: 0; background: none; }
+  .check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 15px; color: var(--text); }
+  .check input { width: 18px; height: 18px; accent-color: var(--heading); }
+  output { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #verdict { font-size: 18px; font-weight: 600; color: var(--heading); min-height: 1.5em; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+  canvas { display: block; width: 100%; }
+  #scene { height: 400px; border-radius: 5px; }
+  #scene.drag { cursor: grab; touch-action: pan-y; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .key span::before { content: ''; display: inline-block; width: 22px; height: 3px; margin-right: 7px; vertical-align: middle; background: var(--c); }
+  .below { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  #graph { height: 230px; margin-top: 6px; }
+  dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 8px 0 12px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  #story p + p { margin-top: 8px; }
+  footer { font-size: 13px; color: var(--muted); max-width: 80ch; display: grid; gap: 6px; }
+  @media (max-width: 760px) {
+    .below { grid-template-columns: minmax(0, 1fr); }
+    #scene { height: 300px; }
+    label select { font-size: 16px; }
+    .controls > label:not(.check), input[type=range] { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html">Tools</a>
+    <a href="visualisers.html" aria-current="true">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+  <h1>Total internal reflection</h1>
+  <p>See when light stops escaping from glass</p>
+</div></header>
+<main>
+  <div id="views" role="group" aria-label="Choose an example">
+    <button data-view="flat">1. A flat surface</button>
+    <button data-view="prism">2. In a prism</button>
+    <button data-view="fibre">3. In an optical fibre</button>
+  </div>
+
+  <div class="controls" data-for="flat">
+    <label>Angle of the light, from straight up: <output id="flat-text"></output><input type="range" id="flat-angle" min="0" max="89" step="0.5" value="25"></label>
+    <label>Light starts in <select id="flat-in"></select></label>
+    <label>On the other side <select id="flat-out"><option value="1">Air</option><option value="1.333">Water</option></select></label>
+    <button data-sweep="flat-angle">Sweep the angle</button>
+  </div>
+  <div class="controls" data-for="prism">
+    <label>Tilt of the prism: <output id="prism-text"></output><input type="range" id="prism-angle" min="-25" max="25" step="0.5" value="0"></label>
+    <label>Use the prism to <select id="prism-use"><option value="turn">Turn light by 90°</option><option value="back">Send light back</option></select></label>
+    <label>Prism made of <select id="prism-in"></select></label>
+    <label class="check"><input type="checkbox" id="prism-wet">Put water behind it</label>
+    <button data-sweep="prism-angle">Sweep the tilt</button>
+  </div>
+  <div class="controls" data-for="fibre">
+    <label>Angle of the light going in: <output id="fibre-text"></output><input type="range" id="fibre-angle" min="0" max="80" step="0.5" value="20"></label>
+    <label>Type <select id="fibre-type"></select></label>
+    <label class="check"><input type="checkbox" id="fibre-bend">Bend it</label>
+    <label id="radius-box">Bend radius: <output id="radius-text"></output><input type="range" id="fibre-radius" min="2" max="12" step="0.25" value="10"></label>
+    <button data-sweep="fibre-angle">Sweep the angle</button>
+  </div>
+
+  <p id="verdict"></p>
+
+  <div class="card">
+    <canvas id="scene" role="img" aria-labelledby="verdict"></canvas>
+    <p class="key"><span style="--c:var(--light)">Light on its way in, or reflected</span><span style="--c:var(--escape)">Light that escapes</span>The two colours only mark the path. Fainter lines carry less light.</p>
+  </div>
+
+  <div class="below">
+    <div class="card">
+      <h2 id="graph-title">How much light is reflected at each angle</h2>
+      <canvas id="graph" role="img" aria-labelledby="graph-title"></canvas>
+    </div>
+    <div class="card" id="story">
+      <h2>What’s going on</h2>
+      <dl id="facts"></dl>
+      <div data-for="flat">
+        <p>Light bends away from upright as it leaves glass. Tilt it further and it bends more, until it skims along the surface. That tilt is the critical angle.</p>
+        <p>Past it there is no direction left for the light to leave in, so all of it reflects. A clean surface becomes a better mirror than any metal coating.</p>
+        <p>It only works from the denser material (higher index) towards the less dense one. Light going from air into glass always gets in.</p>
+      </div>
+      <div data-for="prism">
+        <p>The light meets the prism’s sloping face at about 45°. For most glass that is past the critical angle, so the face reflects everything with no mirror coating. Binoculars use prisms this way.</p>
+        <p>The margin can be small. Tilt the prism a few degrees and ordinary N-BK7 glass starts to leak. Glass with a higher index copes with more tilt.</p>
+        <p>Water behind the face raises the critical angle, and most of the light escapes. A greasy fingerprint also spoils the reflection, which is why these faces must stay clean.</p>
+      </div>
+      <div data-for="fibre">
+        <p>A fibre has a core wrapped in a cladding of slightly lower index. Light that skims the wall is totally reflected at every bounce, so it can travel a long way.</p>
+        <p>Light that goes in too steeply meets the wall too directly and leaks out. The shaded cone shows the angles a straight fibre will carry. Its size is the fibre’s numerical aperture, or NA.</p>
+        <p>A tight bend changes the angle at the outer wall, so light that was trapped can escape there.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>Reflected amounts come from the Fresnel equations for unpolarised light. Refractive indices are for yellow light (587.6 nm). Materials are treated as perfectly clear and surfaces as perfectly smooth and clean.</p>
+    <p data-for="prism">The prism has no anti-reflection coating, so about 4% of the light reflects at each face it passes through in ordinary glass.</p>
+    <p data-for="fibre">The fibre is drawn much shorter and fatter than a real one. The ray picture suits thick multimode fibres, not single-mode ones. Light that leaves the core is treated as lost. In a real fibre the outer jacket absorbs it.</p>
+  </footer>
+</main>
+
+<script id="physics">
+'use strict';
+const DEG = Math.PI / 180;
+const GLASS = { 'Water': 1.333, 'Fused silica': 1.4585, 'Acrylic': 1.4918, 'N-BK7 glass': 1.5168, 'N-SF11 glass': 1.7847, 'Diamond': 2.417 };
+const FIBRES = {
+  'Plastic fibre': { core: 1.4918, clad: Math.sqrt(1.4918 ** 2 - 0.5 ** 2) },
+  'Silica fibre': { core: 1.4585, clad: Math.sqrt(1.4585 ** 2 - 0.22 ** 2) },
+  'Bare glass rod in air': { core: 1.5168, clad: 1, bare: true },
+};
+// Critical angle in radians, or null when light can always escape.
+const critical = (n1, n2) => n1 > n2 ? Math.asin(n2 / n1) : null;
+
+// Fraction of the power reflected, for s and p polarisation, given the cosine of the angle of incidence.
+function fresnel(n1, n2, cos1) {
+  const sin2 = n1 / n2 * Math.sqrt(Math.max(0, 1 - cos1 * cos1));
+  if (sin2 >= 1) return { s: 1, p: 1, cos2: null };
+  const cos2 = Math.sqrt(1 - sin2 * sin2);
+  return {
+    s: ((n1 * cos1 - n2 * cos2) / (n1 * cos1 + n2 * cos2)) ** 2,
+    p: ((n1 * cos2 - n2 * cos1) / (n1 * cos2 + n2 * cos1)) ** 2,
+    cos2,
+  };
+}
+const reflected = (n1, n2, angle) => { const r = fresnel(n1, n2, Math.cos(angle)); return (r.s + r.p) / 2; };
+
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+const along = (p, d, t) => [p[0] + t * d[0], p[1] + t * d[1]];
+const total = I => I[0] + I[1];
+const turn = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
+
+// Splits a ray of power I (s and p parts) at a surface whose unit normal N points along the ray's travel.
+function split(d, N, n1, n2, I) {
+  const c = dot(d, N), r = fresnel(n1, n2, c), k = n1 / n2;
+  return {
+    angle: Math.acos(Math.min(1, c)), tir: r.cos2 === null,
+    back: { d: [d[0] - 2 * c * N[0], d[1] - 2 * c * N[1]], I: [I[0] * r.s, I[1] * r.p] },
+    on: r.cos2 === null ? null : {
+      d: [k * d[0] + (r.cos2 - k * c) * N[0], k * d[1] + (r.cos2 - k * c) * N[1]],
+      I: [I[0] * (1 - r.s), I[1] * (1 - r.p)],
+    },
+  };
+}
+
+// Right-angle prism with unit legs, turned about the origin. Faces marked "mirror" should reflect; "door" lets light in or out.
+function buildPrism(use, tilt) {
+  const h = Math.SQRT1_2;
+  const [points, faces] = use === 'turn'
+    ? [[[-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]], ['mirror', 'door', 'door']]
+    : [[[-h / 2, -h], [h / 2, 0], [-h / 2, h]], ['mirror', 'mirror', 'door']];
+  const P = points.map(p => turn(p, tilt));
+  return {
+    points: P,
+    faces: faces.map((kind, i) => {
+      const a = P[i], b = P[(i + 1) % 3], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return { a, b, L, kind, u: [(b[0] - a[0]) / L, (b[1] - a[1]) / L], N: [(b[1] - a[1]) / L, (a[0] - b[0]) / L] }; // N points out
+    }),
+  };
+}
+function tracePrism(use, tilt, n, behind) {
+  const prism = buildPrism(use, tilt), rays = [], hits = [];
+  const start = [-9, use === 'turn' ? 0 : 0.35], sums = { leak: 0, out: 0 };
+  const meet = (p, d, inside) => {
+    let best = null;
+    for (const f of prism.faces) {
+      const c = dot(d, f.N);
+      if (inside ? c <= 1e-9 : c >= -1e-9) continue;
+      const t = dot([f.a[0] - p[0], f.a[1] - p[1]], f.N) / c, q = along(p, d, t), s = dot([q[0] - f.a[0], q[1] - f.a[1]], f.u);
+      if (t < 1e-9 || (!inside && (s < 0 || s > f.L))) continue;
+      if (!best || t < best.t) best = { t, q, f };
+    }
+    return best;
+  };
+  const first = meet(start, [1, 0], false);
+  rays.push({ from: start, to: first.q, I: 1 });
+  const entry = split([1, 0], first.f.N.map(v => -v), 1, n, [0.5, 0.5]);
+  rays.push({ from: first.q, d: entry.back.d, I: total(entry.back.I) });
+  // "main" follows the intended path: in through a door, off the mirror faces, out through a door.
+  const queue = [{ p: first.q, d: entry.on.d, I: entry.on.I, main: true }];
+  while (queue.length && rays.length < 400) {
+    const r = queue.shift(), m = meet(r.p, r.d, true);
+    if (!m) continue;
+    const mirror = m.f.kind === 'mirror';
+    const s = split(r.d, m.f.N, n, mirror ? behind : 1, r.I);
+    rays.push({ from: r.p, to: m.q, I: total(r.I) });
+    if (r.main && mirror) hits.push({ q: m.q, N: m.f.N, angle: s.angle, tir: s.tir, r: total(s.back.I) / total(r.I) });
+    if (s.on) {
+      rays.push({ from: m.q, d: s.on.d, I: total(s.on.I), escape: mirror });
+      if (mirror) sums.leak += total(s.on.I); else if (r.main) sums.out += total(s.on.I);
+    }
+    if (total(s.back.I) > 0.002) queue.push({ p: m.q, d: s.back.d, I: s.back.I, main: r.main && mirror });
+  }
+  return { prism, rays, hits, ...sums, entry: total(entry.back.I) };
+}
+
+// Fibre core of half-width 1: straight for L1, then an arc of centreline radius R (turning down by BEND), then straight for L3.
+const BEND = 60 * DEG;
+function traceFibre({ core, clad }, angle, { L1, R, L3 }) {
+  const parts = [{ o: [0, 0], h: [1, 0], n: [0, 1], L: L1 }];
+  if (R) {
+    const c = [L1, -R], s = Math.sin(BEND), k = Math.cos(BEND);
+    parts.push({ c, R, n: [s, k], h: [k, -s] }, { o: [c[0] + R * s, c[1] + R * k], h: [k, -s], n: [s, k], L: L3 });
+  }
+  const start = split([Math.cos(angle), -Math.sin(angle)], [1, 0], 1, core, [0.5, 0.5]);
+  let p = [0, 0], d = start.on.d, I = [0.5, 0.5]; // power is counted from what gets into the core
+  const rays = [], leaks = [], hits = [];
+  let k = 0, exit = null, stuck = false;
+  for (let step = 0; step < 4000 && total(I) > 0.001; step++) {
+    const g = parts[k];
+    let t = Infinity, N = null;
+    const wall = (time, normal) => { if (time > 1e-7 && time < t) { t = time; N = normal; } };
+    if (g.c) {
+      const w = [p[0] - g.c[0], p[1] - g.c[1]], b = dot(w, d);
+      const out = b * b - dot(w, w) + (g.R + 1) ** 2, inn = b * b - dot(w, w) + (g.R - 1) ** 2;
+      wall(-b + Math.sqrt(Math.max(0, out)), 1);
+      if (inn > 0) wall(-b - Math.sqrt(inn), -1);
+      const toEnd = -dot(w, g.h) / dot(d, g.h);
+      if (dot(d, g.h) > 0 && toEnd >= 0 && toEnd < t) { t = toEnd; N = null; }
+      if (N) { const q = along(w, d, t), r = Math.hypot(...q); N = [N * q[0] / r, N * q[1] / r]; }
+    } else {
+      const w = [p[0] - g.o[0], p[1] - g.o[1]], v = dot(w, g.n), dv = dot(d, g.n);
+      if (Math.abs(dv) > 1e-12) { const side = Math.sign(dv); wall((side - v) / dv, g.n.map(x => x * side)); }
+      const toEnd = (g.L - dot(w, g.h)) / dot(d, g.h);
+      if (dot(d, g.h) > 0 && toEnd < t) { t = Math.max(0, toEnd); N = null; }
+    }
+    if (!isFinite(t)) break;
+    const q = along(p, d, t);
+    rays.push({ from: p, to: q, I: total(I) });
+    p = q;
+    if (N) {
+      const s = split(d, N, core, clad, I);
+      hits.push({ q, angle: s.angle, tir: s.tir, r: total(s.back.I) / total(I) });
+      if (s.on) leaks.push({ from: q, d: s.on.d, I: total(s.on.I) });
+      d = s.back.d; I = s.back.I;
+    } else if (++k === parts.length) {
+      const s = split(d, g.h, core, 1, I);
+      if (s.on) exit = { from: q, d: s.on.d, I: total(s.on.I) }; else stuck = true;
+      break;
+    }
+  }
+  return { rays, leaks, hits, exit, stuck, arrived: k === parts.length ? total(I) : 0 };
+}
+const aperture = f => Math.sqrt(f.core ** 2 - f.clad ** 2);
+// Tightest bend, in core thicknesses, that still traps light travelling along the middle of the core.
+const tightest = f => { const s = f.clad / f.core; return s / (1 - s) / 2; };
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const scene = $('scene'), graph = $('graph');
+let view = 'flat', sweep = null;
+const deg = (a, places = 1) => `${(a / DEG).toFixed(places)}°`;
+const percent = v => v >= 0.99995 ? '100%' : v > 0.999 ? 'over 99.9%' : v <= 0 ? '0%' : v < 0.001 ? 'under 0.1%' : v < 0.1 ? `${(v * 100).toFixed(1)}%` : v > 0.99 ? `${(v * 100).toFixed(1)}%` : `${Math.round(v * 100)}%`;
+const num = id => $(id).valueAsNumber;
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+for (const id of ['flat-in', 'prism-in']) {
+  $(id).innerHTML = Object.entries(GLASS).map(([k, n]) => `<option value="${n}">${k} (index ${n.toFixed(3)})</option>`).join('');
+  $(id).value = '1.5168';
+}
+$('fibre-type').innerHTML = Object.keys(FIBRES).map(k => `<option>${k}</option>`).join('');
+
+function open(canvas) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, k = window.devicePixelRatio || 1;
+  canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+  const g = canvas.getContext('2d');
+  g.scale(k, k); g.lineCap = 'round'; g.lineJoin = 'round'; g.font = "13px 'Segoe UI', system-ui, sans-serif";
+  return { g, w, h };
+}
+function path(g, points, close) {
+  g.beginPath(); points.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); if (close) g.closePath();
+}
+function label(g, text, x, y, colour, align = 'left') {
+  g.save(); g.textAlign = align; g.textBaseline = 'middle';
+  const m = g.measureText(text).width, cw = g.canvas.clientWidth;
+  const left = align === 'left' ? 0 : align === 'center' ? m / 2 : m;
+  x = Math.max(6 + left, Math.min(cw - 6 - m + left, x));
+  g.lineWidth = 4; g.strokeStyle = css('--surface'); g.strokeText(text, x, y);
+  g.fillStyle = colour; g.fillText(text, x, y); g.restore();
+}
+// A ray of power I, with an arrowhead part of the way along.
+function ray(g, a, b, I, colour, { width = 4, arrow = 0.55, fade } = {}) {
+  const alpha = Math.sqrt(Math.max(0, Math.min(1, I)));
+  if (alpha < 0.03) return;
+  g.save(); g.globalAlpha = alpha; g.strokeStyle = g.fillStyle = colour; g.lineWidth = width;
+  if (fade) { const s = g.createLinearGradient(...a, ...b); s.addColorStop(0, colour); s.addColorStop(1, 'transparent'); g.strokeStyle = s; }
+  path(g, [a, b]); g.stroke();
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), s = width * 1.7;
+  if (arrow && L > 34) {
+    const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], t = [a[0] + u[0] * L * arrow, a[1] + u[1] * L * arrow];
+    path(g, [[t[0] + u[0] * s, t[1] + u[1] * s], [t[0] - u[0] * s - u[1] * s, t[1] - u[1] * s + u[0] * s], [t[0] - u[0] * s + u[1] * s, t[1] - u[1] * s - u[0] * s]], true);
+    g.fill();
+  }
+  g.restore();
+}
+function dashed(g, a, b, colour) {
+  g.save(); g.setLineDash([5, 5]); g.lineWidth = 1.2; g.strokeStyle = colour; path(g, [a, b]); g.stroke(); g.restore();
+}
+const facts = rows => { $('facts').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); };
+
+function drawFlat() {
+  const n1 = +$('flat-in').value, n2 = +$('flat-out').value, a = num('flat-angle') * DEG, c = critical(n1, n2);
+  const r = reflected(n1, n2, a), tir = c !== null && a >= c, out = tir ? null : Math.asin(Math.min(1, n1 / n2 * Math.sin(a)));
+  const inside = $('flat-in').selectedOptions[0].text.replace(/ \(.*/, ''), name = inside.startsWith('N-') ? 'the glass' : inside.startsWith('Diamond') ? 'the diamond' : 'the ' + inside.toLowerCase();
+  const { g, w, h } = open(scene), O = [w / 2, h * 0.45], far = w + h;
+  const at = (angle, L, up) => [O[0] + Math.sin(angle) * L, O[1] - (up ? 1 : -1) * Math.cos(angle) * L];
+  g.fillStyle = css(n2 > 1 ? '--outer' : '--surface'); g.fillRect(0, 0, w, O[1]);
+  g.fillStyle = css('--glass'); g.fillRect(0, O[1], w, h);
+  if (c !== null) { // the tinted wedge is where everything reflects
+    g.save(); g.beginPath(); g.rect(0, O[1], w, h); g.clip();
+    g.globalAlpha = 0.16; g.fillStyle = css('--light');
+    path(g, [O, at(-c, far), at(-Math.PI / 2, far)], true); g.fill();
+    g.restore();
+    dashed(g, O, at(-c, far), css('--text'));
+  }
+  dashed(g, [O[0], 0], [O[0], h], css('--muted'));
+  g.strokeStyle = css('--muted'); g.lineWidth = 1.5; path(g, [[0, O[1]], [w, O[1]]]); g.stroke();
+  const reach = Math.min(h * 0.49, w * 0.42), red = css('--light'), blue = css('--escape');
+  ray(g, at(-a, reach), O, 1, red, { width: 5 });
+  ray(g, O, at(a, far), r, red, { width: 5, arrow: reach * 0.6 / far });
+  if (!tir) ray(g, O, at(out, far, true), 1 - r, blue, { width: 5, arrow: reach * 0.6 / far });
+  const lamp = at(-a, reach);
+  g.fillStyle = css('--heading'); g.beginPath(); g.arc(...lamp, 9, 0, 7); g.fill();
+  if (a > 0.05) { // angle from upright
+    g.strokeStyle = css('--text'); g.lineWidth = 1.5; g.beginPath(); g.arc(...O, 42, Math.PI / 2, Math.PI / 2 + a); g.stroke();
+  }
+  const ink = css('--text');
+  label(g, n2 > 1 ? 'Water' : 'Air', 12, 18, ink);
+  label(g, inside, w - 12, h - 16, ink, 'right');
+  if (c !== null) {
+    const y = Math.min(h - 14, O[1] + 0.9 * Math.min(h - O[1], w / 2 / Math.tan(c))), x = O[0] - Math.tan(c) * (y - O[1]);
+    label(g, `Critical angle ${deg(c)}`, x - 8, y, ink, 'right');
+  }
+  // Labels sit clear of their rays: beside steep ones, above or below shallow ones.
+  if (r > 0.004) {
+    const [x, y] = at(Math.max(a, 0.12), reach * 0.86), shallow = a > 72 * DEG;
+    label(g, `${percent(r)} reflected`, shallow ? x : x + 14, shallow ? y + 20 : a > 45 * DEG ? y - 10 : y, red, shallow ? 'right' : 'left');
+  }
+  if (!tir) {
+    const [x, y] = at(Math.max(out, 0.12), O[1] * 0.75, true), shallow = out > 45 * DEG;
+    label(g, `${percent(1 - r)} escapes`, shallow ? x - 4 : x + 14, shallow ? y - 18 : y, blue, shallow ? 'right' : 'left');
+  }
+
+  $('flat-text').value = deg(a);
+  $('verdict').textContent = tir ? `Nothing escapes. All the light reflects back into ${name}.`
+    : a === 0 ? `Light going straight up passes through, and only ${percent(r)} reflects.`
+    : c !== null && c - a < 3 * DEG ? `Almost there: the escaping light skims the surface at ${deg(out)}, and ${percent(r)} reflects.`
+    : `Most of the light escapes and ${out > a + 1e-9 ? 'bends away from' : out < a - 1e-9 ? 'bends towards' : 'keeps its angle to'} upright, at ${deg(out)}. ${percent(r)} reflects.`.replace(/^Most/, r < 0.5 ? 'Most' : 'Some');
+  facts([['Critical angle', c === null ? 'None, light always gets out' : deg(c)], ['Angle after leaving', tir ? 'It doesn’t leave' : deg(out)], ['Reflected', percent(r)]]);
+  drawGraph(n1, n2, a);
+}
+
+function drawPrism() {
+  const use = $('prism-use').value, n = +$('prism-in').value, wet = $('prism-wet').checked, behind = wet ? 1.333 : 1;
+  const tilt = num('prism-angle') * DEG, T = tracePrism(use, tilt, n, behind), c = critical(n, behind);
+  const { g, w, h } = open(scene), k = Math.min(w / 2.5, h / 2), O = [w * (use === 'turn' ? 0.45 : 0.55), h * 0.53];
+  const S = p => [O[0] + p[0] * k, O[1] - p[1] * k], P = T.prism.points;
+  g.fillStyle = css('--surface'); g.fillRect(0, 0, w, h);
+  if (wet) { // fills everything beyond the line of the long face
+    const [a, b] = use === 'turn' ? [P[0], P[1]] : [P[0], P[2]], u = [b[0] - a[0], b[1] - a[1]], N = [u[1], -u[0]];
+    g.fillStyle = css('--outer');
+    path(g, [along(a, u, -9), along(a, u, 9), along(along(a, u, 9), N, 9), along(along(a, u, -9), N, 9)].map(S), true); g.fill();
+    label(g, 'Water', w - 12, h - 16, css('--text'), 'right');
+  }
+  path(g, P.map(S), true); g.fillStyle = css('--glass'); g.fill(); g.strokeStyle = css('--muted'); g.lineWidth = 1.5; g.stroke();
+  const red = css('--light'), blue = css('--escape');
+  for (const r of T.rays) {
+    const from = r.from[0] < -8 ? [-O[0] / k - 0.1, r.from[1]] : r.from;
+    ray(g, S(from), S(r.to || along(r.from, r.d, 9)), r.I, r.escape ? blue : red, { width: 5, arrow: r.to ? 0.55 : 0.05 });
+  }
+  T.hits.forEach(m => {
+    dashed(g, S(along(m.q, m.N, -0.34)), S(along(m.q, m.N, 0.2)), css('--text'));
+    label(g, deg(m.angle), ...S(along(m.q, m.N, 0.3)), css('--text'), 'center');
+  });
+  const worst = T.hits.reduce((a, b) => b.angle < a.angle ? b : a, T.hits[0]);
+  const ok = T.hits.every(m => m.tir), where = use === 'turn' ? 'the sloping face' : T.hits.length > 1 ? 'both sloping faces' : 'the sloping face';
+  $('prism-text').value = `${tilt < 0 ? '−' : ''}${Math.abs(tilt / DEG).toFixed(1)}°`;
+  $('verdict').textContent = ok
+    ? `No leak: light meets ${where} beyond the ${deg(c)} critical angle, so all of it reflects.`
+    : c === null ? 'The prism disappears in the water: both have the same index, so the light goes straight through.'
+    : `The prism leaks: light meets ${use === 'turn' ? 'the sloping face' : 'a sloping face'} at ${deg(worst.angle)}, short of the ${deg(c)} it needs. ${percent(1 - worst.r)} of it escapes there.`;
+  facts([['Critical angle', c === null ? 'None' : deg(c)], [T.hits.length > 1 ? 'Light meets the faces at' : 'Light meets the face at', T.hits.map(m => deg(m.angle)).join(' and ')], ['Leaks out', percent(T.leak)], [use === 'turn' ? 'Turned by the prism' : 'Sent back by the prism', percent(T.out)]]);
+  drawGraph(n, behind, worst.angle);
+}
+
+function drawFibre() {
+  const kind = $('fibre-type').value, f = FIBRES[kind], a = num('fibre-angle') * DEG, bent = $('fibre-bend').checked, R = bent ? num('fibre-radius') * 2 : 0;
+  const { g, w, h } = open(scene), units = Math.max(40, Math.min(58, w / 18)), k = w / units, left = 7, L3 = 4;
+  const room = units - left - 5, L1 = bent ? room - R * Math.sin(BEND) - L3 * Math.cos(BEND) : room;
+  const T = traceFibre(f, a, { L1, R, L3 }), c = critical(f.core, f.clad);
+  const drop = R * (1 - Math.cos(BEND)) + (bent ? L3 * Math.sin(BEND) : 0);
+  const O = [left * k, h / 2 - drop * k / 2], S = p => [O[0] + p[0] * k, O[1] - p[1] * k];
+  g.fillStyle = css('--surface'); g.fillRect(0, 0, w, h);
+  const line = () => {
+    g.beginPath(); g.moveTo(...O);
+    if (bent) {
+      const C = S([L1, -R]); g.arc(...C, R * k, -Math.PI / 2, -Math.PI / 2 + BEND);
+      g.lineTo(...S([L1 + R * Math.sin(BEND) + L3 * Math.cos(BEND), -drop]));
+    } else g.lineTo(...S([L1, 0]));
+  };
+  g.lineCap = 'butt';
+  if (!f.bare) { g.strokeStyle = css('--field'); g.lineWidth = 3.2 * k + 2; line(); g.stroke(); g.strokeStyle = css('--outer'); g.lineWidth = 3.2 * k; line(); g.stroke(); }
+  g.strokeStyle = css('--glass'); g.lineWidth = 2 * k; line(); g.stroke(); g.lineCap = 'round';
+  const na = aperture(f), cone = na >= 1 ? Math.PI / 2 : Math.asin(na), red = css('--light'), blue = css('--escape');
+  g.save(); g.globalAlpha = 0.14; g.fillStyle = red; g.beginPath(); g.moveTo(...O); g.arc(...O, 6 * k, Math.PI - cone, Math.PI + cone); g.closePath(); g.fill(); g.restore();
+  ray(g, S([-6.5 * Math.cos(a), 6.5 * Math.sin(a)]), O, 1, red);
+  for (const r of T.leaks) ray(g, S(r.from), S(along(r.from, r.d, 4)), r.I, blue, { arrow: 0, fade: true });
+  for (const r of T.rays) ray(g, S(r.from), S(r.to), r.I, red, { width: 3 });
+  if (T.exit) ray(g, S(T.exit.from), S(along(T.exit.from, T.exit.d, 4.5)), T.exit.I, red, { arrow: 0.7 });
+  const ink = css('--text'), side = f.bare ? 1 : 1.6;
+  label(g, na >= 1 ? 'Carries light from any angle' : `Carries light within ±${deg(cone, 0)}`, 8, O[1] + Math.max(6 * Math.sin(cone), side) * k + 16, ink);
+  const mid = S([Math.min(L1, 14) * 0.6, 0])[0];
+  label(g, f.bare ? 'Glass rod' : 'Core, wrapped in cladding', Math.max(mid, O[0] + 6), O[1] - side * k - 14, ink);
+
+  $('radius-box').hidden = !bent;
+  $('fibre-text').value = deg(a); $('radius-text').value = `${num('fibre-radius')} × core thickness`;
+  const worst = T.hits.reduce((m, x) => !m || x.angle < m.angle ? x : m, null), ok = T.hits.every(m => m.tir);
+  $('verdict').textContent = !worst ? 'The light runs straight down the middle without touching the wall.'
+    : ok && T.stuck ? 'The wall reflects all the light, but the bend has turned it so far that it can’t get out of the far end.'
+    : ok ? `The light is trapped: all of it reflects at ${T.hits.length === 1 ? 'the only bounce' : `each of the ${T.hits.length} bounces`}.`
+    : bent && a <= cone ? `The bend makes the fibre leak: ${T.arrived < 0.001 ? 'almost none' : percent(T.arrived)} of the light is left at the far end.`
+    : `The light goes in too steeply and leaks at the wall: ${T.arrived < 0.001 ? 'almost none' : percent(T.arrived)} of it is left at the far end.`;
+  facts([['Critical angle at the wall', deg(c)], ['Meets the wall at', worst ? (T.hits.some(m => m.angle - worst.angle > 1e-3) ? `${deg(worst.angle)} at its most direct` : deg(worst.angle)) : 'It never does'],
+    ['NA', na > 1 ? `${na.toFixed(2)}, so every angle in air` : na.toFixed(2)], ['Left at the far end', T.arrived < 0.001 ? 'Under 0.1%' : percent(T.arrived)],
+    ...(bent ? [['Tightest bend for light along the middle', `${tightest(f).toFixed(1)} × core thickness`]] : [])]);
+  drawGraph(f.core, f.clad, worst && worst.angle);
+}
+
+function drawGraph(n1, n2, angle) {
+  const { g, w, h } = open(graph), L = 44, B = h - 40, T = 14, Rr = w - 14;
+  const X = a => L + (Rr - L) * a / (Math.PI / 2), Y = v => B - (B - T) * v, c = critical(n1, n2);
+  g.font = "12px 'Segoe UI', system-ui, sans-serif"; g.strokeStyle = css('--border'); g.lineWidth = 1; g.fillStyle = css('--muted'); g.textBaseline = 'middle';
+  for (const v of [0, 0.5, 1]) { path(g, [[L, Y(v)], [Rr, Y(v)]]); g.stroke(); g.textAlign = 'right'; g.fillText(`${v * 100}%`, L - 7, Y(v)); }
+  g.textAlign = 'center';
+  for (const d of [0, 30, 60, 90]) g.fillText(`${d}°`, X(d * DEG), B + 13);
+  g.fillText('Angle at the surface (0° is straight on)', (L + Rr) / 2, B + 30);
+  const pts = [];
+  for (let i = 0; i <= 900; i++) pts.push(i / 10 * DEG);
+  if (c !== null) { pts.push(c); pts.sort((a, b) => a - b); dashed(g, [X(c), T], [X(c), B], css('--muted')); }
+  g.strokeStyle = css('--light'); g.lineWidth = 2.5; path(g, pts.map(a => [X(a), Y(reflected(n1, n2, a))])); g.stroke();
+  if (c !== null) label(g, `Critical ${deg(c)}`, X(c) + (X(c) > w * 0.6 ? -8 : 8), Y(0.7), css('--text'), X(c) > w * 0.6 ? 'right' : 'left');
+  if (angle !== null) {
+    const p = [X(angle), Y(reflected(n1, n2, angle))];
+    g.fillStyle = css('--heading'); g.strokeStyle = css('--surface'); g.lineWidth = 2; g.beginPath(); g.arc(...p, 7, 0, 7); g.fill(); g.stroke();
+  }
+}
+
+function draw() {
+  if (scene.clientWidth < 20) return;
+  document.querySelectorAll('[data-for]').forEach(e => { e.hidden = e.dataset.for !== view; });
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
+  scene.classList.toggle('drag', view === 'flat');
+  ({ flat: drawFlat, prism: drawPrism, fibre: drawFibre })[view]();
+}
+function stop() {
+  if (!sweep) return;
+  cancelAnimationFrame(sweep.frame); sweep.button.textContent = sweep.text; sweep = null;
+}
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { stop(); view = b.dataset.view; draw(); }));
+document.querySelectorAll('.controls input, .controls select').forEach(e => e.addEventListener('input', () => { if (e.type === 'range') stop(); draw(); }));
+document.querySelectorAll('[data-sweep]').forEach(b => b.addEventListener('click', () => {
+  if (sweep) return stop();
+  const s = $(b.dataset.sweep), lo = +s.min, hi = +s.max, speed = (hi - lo) / 9; // one way takes nine seconds
+  let v = s.valueAsNumber, way = v >= hi ? -1 : 1, last = performance.now();
+  sweep = { button: b, text: b.textContent };
+  b.textContent = 'Stop';
+  const tick = now => {
+    v += way * speed * Math.min(0.1, Math.max(0, now - last) / 1000); last = now;
+    if (v >= hi) { v = hi; way = -1; } else if (v <= lo) { v = lo; way = 1; }
+    s.value = v; draw();
+    sweep.frame = requestAnimationFrame(tick);
+  };
+  sweep.frame = requestAnimationFrame(tick);
+}));
+const point = e => {
+  if (view !== 'flat' || !(e.buttons & 1)) return;
+  const b = scene.getBoundingClientRect(), x = Math.abs(e.clientX - b.left - b.width / 2), y = Math.max(1, Math.abs(e.clientY - b.top - b.height * 0.45));
+  stop(); $('flat-angle').value = Math.atan2(x, y) / DEG; draw();
+};
+scene.addEventListener('pointerdown', e => { if (view === 'flat') scene.setPointerCapture(e.pointerId); point(e); });
+scene.addEventListener('pointermove', point);
+new ResizeObserver(draw).observe(scene);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+draw();
+</script>
+</body>
+</html>

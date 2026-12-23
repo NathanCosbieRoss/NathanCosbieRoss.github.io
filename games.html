@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optics games</title>
+<meta name="description" content="Short browser puzzles about beams, lenses and fringes.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .tools { list-style: none; padding: 0; display: grid; gap: 12px; }
+  .tools a { display: block; padding: 18px 20px; color: inherit; text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .tools a:hover { border-color: var(--field); background: var(--surface-2); }
+  .tools a:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  h2 { font-size: 18px; font-weight: 600; color: var(--heading); }
+  .tools p { color: var(--muted); }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html">Tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html" aria-current="page">Games</a>
+  </nav>
+  <h1>Optics games</h1>
+  <p>Short puzzles about beams, lenses and fringes</p>
+</div></header>
+
+<main>
+  <ul class="tools">
+    <li><a href="laser-maze.html"><h2>Laser maze</h2><p>Turn mirrors, prisms and beam splitters to steer each laser onto its target.</p></a></li>
+    <li><a href="fringe-reader.html"><h2>Fringe reader</h2><p>Look at an interferogram and estimate its power and irregularity in fringes.</p></a></li>
+    <li><a href="hit-the-focus.html"><h2>Hit the focus</h2><p>Slide and flip real lenses along a bench to get the smallest spot on the sensor.</p></a></li>
+    <li><a href="mirror-golf.html"><h2>Mirror golf</h2><p>Bank a pulse of light off flat and curved mirrors into the hole, in as few bounces as you can.</p></a></li>
+    <li><a href="rainbow-sorter.html"><h2>Rainbow sorter</h2><p>Turn glass prisms to split white light and send each colour to its matching target.</p></a></li>
+    <li><a href="periscope-builder.html"><h2>Periscope builder</h2><p>Place a few mirrors on a tight budget to see round walls.</p></a></li>
+  </ul>
+</main>
+</body>
+</html>

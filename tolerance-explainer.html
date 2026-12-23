@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tolerance explainer</title>
+<meta name="description" content="Type an ISO 10110 or scratch-dig callout from an optical drawing and read what it means in plain English.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 10px; }
+  h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 16px 0 6px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  .field { max-width: 196px; margin: 14px 0 18px; }
+  textarea, input {
+    display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  textarea { resize: vertical; }
+  textarea, .code, #examples button, .parts th { font-family: Consolas, ui-monospace, Menlo, monospace; }
+  input { height: 40px; }
+  textarea:focus-visible, input:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  #examples { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { min-height: 36px; padding: 4px 12px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px; }
+  button:hover { background: var(--surface-2); }
+  button[aria-pressed=true] { color: #fff; background: var(--brand); }
+  .code { display: inline-block; max-width: 100%; margin-bottom: 10px; padding: 3px 10px; font-size: 16px; background: var(--surface-2); border-radius: 5px; overflow-wrap: anywhere; }
+  .summary { font-size: 18px; line-height: 1.45; }
+  .problem { color: var(--error); font-weight: 500; }
+  ul { padding-left: 18px; }
+  li + li { margin-top: 5px; }
+  .same { list-style: none; padding: 0; }
+  .same li { display: flex; gap: 10px; align-items: baseline; }
+  .tag { flex: 0 0 92px; text-align: center; font-size: 12px; font-weight: 600; border: 1px solid var(--field); border-radius: 4px; color: var(--muted); }
+  .rough { color: #1e2430; background: var(--accent); border-color: var(--accent); }
+  .table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 7px 14px 7px 0; text-align: left; vertical-align: top; border-top: 1px solid var(--border); }
+  thead th { border-top: 0; font-size: 13px; font-weight: 400; color: var(--muted); }
+  tbody th { font-weight: 600; white-space: nowrap; }
+  .parts th { width: 1%; min-width: 64px; }
+  footer { font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
+  footer a { color: var(--heading); }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html" aria-current="true">Tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+  <h1>Tolerance explainer</h1>
+  <p>Type an ISO 10110 or scratch-dig callout from a drawing and read what it means</p>
+</div></header>
+
+<main>
+  <section>
+    <label for="callout">Callouts from the drawing, one per line</label>
+    <textarea id="callout" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <p class="hint">You can type x for ×, ' for ′ and - for a dash. Decimal commas work too.</p>
+    <div class="field">
+      <label for="aperture">Clear aperture diameter (mm)</label>
+      <input id="aperture" type="number" min="0" step="any" value="25">
+    </div>
+    <h2>Try an example</h2>
+    <div id="examples"></div>
+  </section>
+
+  <div id="results" aria-live="polite"></div>
+
+  <section>
+    <h2>Which code is which</h2>
+    <div class="table"><table>
+      <thead><tr><th>Code</th><th>Controls</th><th>Written as</th></tr></thead>
+      <tbody>
+        <tr><th>0/</th><td>Stress birefringence</td><td>0/A</td></tr>
+        <tr><th>1/</th><td>Bubbles and inclusions</td><td>1/N×A</td></tr>
+        <tr><th>2/</th><td>Homogeneity and striae</td><td>2/A;B</td></tr>
+        <tr><th>3/</th><td>Surface form</td><td>3/A(B/C)</td></tr>
+        <tr><th>4/</th><td>Centring or tilt</td><td>4/σ</td></tr>
+        <tr><th>5/</th><td>Surface imperfections</td><td>5/N×A; CN×A; LN×A; EA or 5/S-D</td></tr>
+        <tr><th>6/</th><td>Laser damage threshold</td><td>6/threshold; wavelength; pulse length</td></tr>
+      </tbody>
+    </table></div>
+    <p class="hint">A 0 in front (00/ to 02/) means the raw material. A 1 in front (10/ to 15/) means the finished assembly.</p>
+  </section>
+
+  <section>
+    <h2>Scratch-dig and ISO 10110-7, approximately</h2>
+    <div class="table"><table id="conversion">
+      <thead><tr><th>Scratch-dig</th><th>20 mm part</th><th>100 mm part</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="hint">These pairs come from ISO/TR 21477, as reproduced by Aikens (2017). They were chosen because a similar share of parts should pass, not because the limits are the same. A part can pass one and fail the other, so don’t use the table to accept or reject parts.</p>
+  </section>
+
+  <footer>
+    <p>This is a guide to reading a drawing, not a replacement for the standards. If a part depends on a callout, check the edition named on the drawing.</p>
+    <p>Surface form follows the 2007 and 2015 editions of ISO 10110-5. A 2026 edition adds new forms that this page doesn’t read.</p>
+    <p>Sources: ISO 10110 parts
+      <a href="https://standards.iteh.ai/catalog/standards/iso/d96d117e-92bb-4a9a-b179-433eb5b01662/iso-10110-5-2015">5</a>,
+      <a href="https://www.iso.org/standard/65444.html">7</a> and
+      <a href="https://www.iso.org/standard/68155.html">18</a>, with parts 6, 8 and 17;
+      <a href="https://www.eksmaoptics.com/cp/mil-prf-13830b">MIL-PRF-13830B, summarised by Eksma Optics</a>;
+      <a href="https://www.savvyoptics.com/files/D-Aikens-New-options-for-optical-quality-tolerances-IODC-17.pdf">D. Aikens, New options for optical quality tolerances</a>;
+      letter grades from <a href="https://www.eoc-inc.com/infrared-filters/infrared-optical-filters-military-specifications/">Electro Optical Components</a> and <a href="https://www.newport.com/n/optical-filter-surface-quality">Newport</a>.</p>
+  </footer>
+</main>
+
+<script>
+// ---------- Published values ----------
+const E_LINE = 546.07;  // nm, the default test wavelength in ISO 10110-5 before 2015
+const R5 = [4, 2.5, 1.6, 1, 0.63, 0.4, 0.25, 0.16, 0.1, 0.063, 0.04, 0.025, 0.016, 0.01, 0.006, 0.004];  // grade series
+
+// ISO/TR 21477, via Aikens (2017). Counts are for a 20 mm and a 100 mm part.
+const SCRATCH_TO_LONG = { 80: [5, 0.016], 60: [3, 0.010], 40: [2, 0.010], 20: [2, 0.006], 10: [2, 0.004] };
+const DIG_TO_GRADE = { 50: [0.4, 3, 20], 40: [0.4, 2, 15], 20: [0.16, 2, 15], 10: [0.1, 2, 15], 5: [0.04, 2, 20] };
+const PAIRS = [[80, 50], [60, 40], [40, 20], [20, 10], [10, 5]];
+
+// Letter grades (MIL-C-48497, MIL-F-48616 and ANSI/OEOSC OP1.002), in mm.
+const SCRATCH_LETTER = { A: 0.005, B: 0.01, C: 0.02, D: 0.04, E: 0.06, F: 0.08, G: 0.12 };
+const DIG_LETTER = { A: 0.05, B: 0.1, C: 0.2, D: 0.3, E: 0.4, F: 0.5, G: 0.7, H: 1 };
+
+// ISO 10110-18
+const HOMOGENEITY = { NH100: 100, NH040: 40, NH010: 10, NH004: 4, NH002: 2, NH001: 1 };
+const HOMOGENEITY_OLD = ['NH100', 'NH040', 'NH010', 'NH004', 'NH002', 'NH001'];
+const STRIAE = { SW60: 60, SW30: 30, SW15: 15, SW10: 10 };
+const STRIAE_LETTER = { D: 'SW60', C: 'SW30', B: 'SW15', A: 'SW10' };
+const STRIAE_OLD = { 1: 10, 2: 5, 3: 2, 4: 1 };
+const STRESS_USES = [[2, 'polarisation and interference instruments'], [5, 'precision and astronomical optics'], [10, 'photography and microscopy'], [20, 'magnifiers and viewfinders']];
+
+const POLISH = { 1: 8, 2: 4, 3: 2, 4: 1 };  // ISO 10110-8:2019, largest Rq in nm
+
+// ---------- Helpers ----------
+const $ = id => document.getElementById(id);
+const fmt = (n, digits = 3) => String(+n.toPrecision(digits));
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+const NUM = '(\\d+(?:\\.\\d+)?|\\.\\d+)';
+const match = (s, pattern) => s.match(new RegExp(`^${pattern}$`, 'i'));
+const isDash = s => /^-+$/.test(s);
+const longSpec = s => `L${SCRATCH_TO_LONG[s][0]}×${fmt(SCRATCH_TO_LONG[s][1])}`;
+const isoSpec = (s, d, big) => `5/${DIG_TO_GRADE[d][big ? 2 : 1]}×${DIG_TO_GRADE[d][0]}; ${longSpec(s)}`;
+
+class CantRead extends Error {}
+
+// Puts the different ways of typing the same callout into one form.
+function normalise(s) {
+  return s.replace(/[×✕*]/g, 'x').replace(/[‐‑‒–—―−]/g, '-').replace(/(''|″|”|“)/g, '"').replace(/[′’‘`]/g, "'")
+    .replace(/(\d),(?=\d)/g, '$1.').replace(/µ/g, 'μ').replace(/[⌀∅ø]/g, 'Ø').replace(/≤/g, '<').replace(/\s+/g, ' ').trim();
+}
+
+// Starts a new callout at each ISO code that isn't inside brackets, such as the 3/ in "5/5x0.4 3/3(1)".
+function splitLine(line) {
+  const out = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '(') depth++;
+    else if (line[i] === ')') depth = Math.max(0, depth - 1);
+    else if (i > start && depth === 0 && /[\s;,]/.test(line[i - 1]) && /^[01]?[0-6]\/(?!\s*Rq)/i.test(line.slice(i))) {
+      out.push(line.slice(start, i));
+      start = i;
+    }
+  }
+  out.push(line.slice(start));
+  return out.map(s => s.trim().replace(/[;,]$/, '').trim()).filter(Boolean);
+}
+
+// ---------- Readers ----------
+// Each returns { title, summary, parts: [[symbol, meaning]], equivalents: [[exact, text]], notes: [] }.
+const blank = title => ({ title, summary: '', parts: [], equivalents: [], notes: [] });
+
+function readStress(body) {
+  const r = blank('Stress birefringence');
+  if (isDash(body)) return { ...r, summary: 'There is no requirement for stress in the glass.' };
+  const m = match(body, `${NUM}\\s*(?:nm/cm)?`);
+  if (!m) throw new CantRead('Expected a number after the code, such as 0/10.');
+  const a = +m[1];
+  r.summary = `Stress in the glass may delay one polarisation of light by up to ${fmt(a)} nm compared with the other, for each centimetre the light travels.`;
+  r.parts.push([`${fmt(a)}`, 'Largest optical path difference, in nm/cm']);
+  r.equivalents.push([true, `Up to ${fmt(a)} nm through 10 mm of glass, or ${fmt(a / 2)} nm through 5 mm`]);
+  const use = STRESS_USES.find(([limit]) => limit === a);
+  if (use) r.notes.push(`ISO 10110-18 gives ${a} nm/cm as typical for ${use[1]}.`);
+  return r;
+}
+
+// The shared meaning of N×A: a count and a grade, where the grade is the square root of an area.
+function gradeParts(n, a, what, one) {
+  return [
+    [String(n), n === 0 ? `No ${what} of this size allowed` : `Number of ${what} allowed at the largest size`],
+    [String(a), `Largest ${one}, as a grade in mm: its area may be up to ${fmt(a)} × ${fmt(a)} = ${fmt(a * a)} mm²`],
+  ];
+}
+function smaller(n, a) {
+  const next = R5[R5.findIndex(g => Math.abs(g - a) < 1e-9) + 1];
+  return next && R5.some(g => Math.abs(g - a) < 1e-9) && n > 0
+    ? `Smaller ones can take their place if the total area stays the same, for example about ${Math.floor(n * 2.5)} at grade ${next}.` : '';
+}
+
+function readBubbles(body) {
+  const r = blank('Bubbles and inclusions');
+  if (isDash(body)) return { ...r, summary: 'There is no requirement for bubbles or inclusions.' };
+  if (match(body, '0(?:\\s*x.*)?')) return { ...r, summary: 'No bubbles or inclusions are allowed.' };
+  const m = match(body, `(\\d+)\\s*x\\s*${NUM}`);
+  if (!m) throw new CantRead('Expected a count and a grade after the code, such as 1/3x0.16.');
+  const n = +m[1], a = +m[2];
+  r.summary = `The glass may contain up to ${plural(n, 'bubble or inclusion', 'bubbles or inclusions')}${n === 1 ? '' : ', each'} covering no more area than a ${fmt(a)} mm square.`;
+  r.parts = gradeParts(n, a, 'bubbles or inclusions', 'bubble or inclusion');
+  r.equivalents.push([true, `Grade ${fmt(a)} has the same area as a round bubble ${fmt(a * 1.1284)} mm across`]);
+  r.equivalents.push([true, `Total area of all bubbles: up to ${fmt(n * a * a)} mm²`]);
+  r.notes.push(smaller(n, a), `Bubbles of grade ${fmt(0.16 * a, 2)} or smaller aren’t counted. Clusters aren’t allowed.`);
+  return r;
+}
+
+function readHomogeneity(body) {
+  const r = blank('Homogeneity and striae');
+  if (isDash(body)) return { ...r, summary: 'There is no requirement for homogeneity or striae.' };
+  const fields = body.toUpperCase().split(/[;:]/).map(s => s.trim());
+  if (fields.length !== 2) throw new CantRead('Expected a homogeneity class, a semicolon and a striae class, such as 2/NH010;SW30.');
+  let [h, s] = fields;
+  const says = [];
+
+  const focus = /-\s*F$/.test(h);
+  h = h.replace(/\s*-\s*F$/, '');
+  if (h === '') r.parts.push(['blank', 'Homogeneity isn’t given, so the ISO 10110-11 default for untoleranced data applies']);
+  else if (isDash(h)) r.parts.push(['–', 'No requirement for homogeneity']);
+  else {
+    const name = /^[0-5]$/.test(h) ? HOMOGENEITY_OLD[h] : h;
+    if (!HOMOGENEITY[name]) throw new CantRead(`“${h}” isn’t a homogeneity class in ISO 10110-18. The classes are NH100, NH040, NH010, NH004, NH002 and NH001, or 0 to 5 in the older system.`);
+    const ppm = HOMOGENEITY[name];
+    says.push(`The refractive index may vary by up to ${ppm} × 10⁻⁶ from the lowest point to the highest across the part.`);
+    r.parts.push([h, `Homogeneity: index variation of ${ppm} × 10⁻⁶ or less, lowest to highest`]);
+    r.equivalents.push([true, h === name ? `${name} is class ${HOMOGENEITY_OLD.indexOf(name)} in the older system` : `Class ${h} is now written ${name}`]);
+    r.equivalents.push([true, `Up to ${fmt(ppm * 10)} nm of optical path difference through 10 mm of glass`]);
+  }
+  if (focus) r.parts.push(['−F', 'The part of the variation that only shifts focus is left out of the check']);
+
+  const crossed = s.match(/\s*X\s*(?:⊥|\^)?\s*([23])$/);
+  if (crossed) s = s.slice(0, crossed.index);
+  const grade = STRIAE_LETTER[s] || s;
+  if (s === '') r.parts.push(['blank', 'Striae aren’t given, so the ISO 10110-11 default for untoleranced data applies']);
+  else if (isDash(s)) r.parts.push(['–', 'No requirement for striae']);
+  else if (STRIAE[grade]) {
+    says.push(`Striae, which are fine streaks of slightly different glass, may bend the wavefront by up to ${STRIAE[grade]} nm over a 50 mm path.`);
+    r.parts.push([s, `Striae: wavefront deviation of ${STRIAE[grade]} nm or less for each 50 mm of glass`]);
+    const letter = Object.keys(STRIAE_LETTER).find(k => STRIAE_LETTER[k] === grade);
+    r.equivalents.push([true, s === grade ? `${grade} is shadowgraph grade ${letter}` : `Shadowgraph grade ${s} is ${grade}`]);
+  } else if (STRIAE_OLD[s]) {
+    says.push(`Striae, which are fine streaks of slightly different glass, may cover up to ${STRIAE_OLD[s]}% of the test area.`);
+    r.parts.push([s, `Striae density class: striae causing 30 nm or more of path difference may cover up to ${STRIAE_OLD[s]}% of the test area`]);
+    r.notes.push('Striae classes 1 to 5 measure the area covered, while SW grades measure how strong the striae are. There is no conversion between them.');
+  } else if (s === '5') {
+    says.push('The glass must be extremely free of striae.');
+    r.parts.push(['5', 'Striae density class 5: extremely free of striae, with details in a note on the drawing']);
+  } else throw new CantRead(`“${s}” isn’t a striae class in ISO 10110-18. Use SW60, SW30, SW15 or SW10, letters D to A, or 1 to 5 in the older system.`);
+  if (crossed) r.parts.push([`×⊥${crossed[1]}`, `The striae limit applies in ${crossed[1]} directions at right angles, which a note must define`]);
+  r.summary = says.join(' ') || 'There is no limit written here for homogeneity or striae.';
+  return r;
+}
+
+function readForm(body) {
+  const r = blank('Surface form');
+  if (isDash(body)) return { ...r, summary: 'There is no requirement written here for surface form.' };
+  let rest = body, wavelength = null, field = '';
+  rest = rest.replace(new RegExp(`[;,]?\\s*(?:λ|lambda|wavelength)\\s*=\\s*${NUM}\\s*(nm|μm|um)?`, 'i'), (_, v, unit) => {
+    wavelength = /m$/i.test(unit || '') && !/^nm$/i.test(unit) ? v * 1000 : +v;
+    return '';
+  });
+  if (wavelength === 0) throw new CantRead('The test wavelength can’t be zero.');
+  rest = rest.replace(new RegExp(`\\(\\s*all\\s*(?:Ø|dia\\.?|diameter)?\\s*${NUM}\\s*(?:mm)?\\s*\\)`, 'i'), (_, v) => { field = v; return ''; });
+
+  const rms = [];
+  rest = rest.replace(new RegExp(`[;,]?\\s*RMS\\s*([tia])\\s*<\\s*${NUM}\\s*(nm|μm|um|fringes?)?`, 'gi'), (_, type, v, unit) => { rms.push([type.toLowerCase(), +v, unit]); return ''; });
+  rest = rest.replace(/[;,\s]+$/, '').trim();
+
+  const VALUE = `(-+|${NUM.slice(1, -1)})\\s*(nm|μm|um|fringes?(?: spacings?)?)?`;
+  const m = rest === '' && rms.length ? ['', '-'] : match(rest, `${VALUE}\\s*(?:\\(\\s*${VALUE}\\s*(?:/\\s*${VALUE}\\s*)?\\))?\\s*(nm|μm|um|fringes?(?: spacings?)?)?`);
+  if (!m) throw new CantRead('Expected a form such as 3/3(1), 3/3(1/0.5) or 3/600 nm (300 nm), with RMS limits after it if there are any. Cylinder, slope and wave forms aren’t read here.');
+  const [, A, uA, B, uB, C, uC, uLast] = m;
+  const stated = [uA, uB, uC, uLast, ...rms.map(x => x[2])].find(Boolean);
+  const inFringes = !stated || /^f/i.test(stated);
+  const units = [uA, uB, uC, uLast, ...rms.map(x => x[2])].filter(Boolean).map(u => u.toLowerCase().replace('um', 'μm')[0]);
+  if (new Set(units).size > 1) throw new CantRead('This callout mixes units, so it can’t be read safely. Use one unit throughout.');
+
+  const λ = wavelength || E_LINE;
+  const toNm = v => v * (inFringes ? λ / 2 : /^n/i.test(stated) ? 1 : 1000);
+  const amount = v => inFringes ? `${plural(+v, 'fringe')} (${fmt(toNm(+v), 4)} nm)` : `${fmt(toNm(+v), 4)} nm`;
+  const has = v => v !== undefined && !isDash(v);
+  const says = [];
+
+  if (has(A)) {
+    says.push(`The surface may be more or less curved than it should be by up to ${amount(A)} in height.`);
+    r.parts.push([A, `Power deviation: ${amount(A)} or less, lowest to highest`]);
+  } else {
+    r.parts.push(['–', 'No power limit here, so look for a tolerance on the radius of curvature instead']);
+  }
+  if (has(B)) {
+    says.push(`${has(A) ? 'Once that curvature error is taken out, the' : 'Compared with its best-fit sphere, the'} surface may be uneven by up to ${amount(B)}.`);
+    r.parts.push([`(${B}`, `Irregularity: ${amount(B)} or less, lowest to highest`]);
+  } else r.parts.push([B === undefined ? 'no ( )' : '(–)', 'No limit on irregularity']);
+  if (has(C)) {
+    says.push(`Within that, ring-shaped errors may be up to ${amount(C)}.`);
+    r.parts.push([`/${C}`, `Rotationally symmetric irregularity: ${amount(C)} or less`]);
+  }
+  const RMS = { t: ['RMSt', 'total error (power included)'], i: ['RMSi', 'irregularity (power taken out)'], a: ['RMSa', 'errors that aren’t rotationally symmetric'] };
+  for (const [type, v] of rms) {
+    says.push(`The RMS value of the ${RMS[type][1]} must be below ${amount(v)}.`);
+    r.parts.push([RMS[type][0], `RMS of the ${RMS[type][1]}: below ${amount(v)}`]);
+  }
+  if (field) {
+    says.push(`The limits apply to every ${field} mm circle on the surface.`);
+    r.parts.push([`all Ø${field}`, `Checked over every ${field} mm diameter area, not over the whole surface at once`]);
+  }
+  if (wavelength) r.parts.push([`λ = ${wavelength} nm`, `Test wavelength: one fringe is half of this, ${fmt(λ / 2, 4)} nm of surface height`]);
+  r.summary = says.join(' ') || 'There is no limit written here for power or irregularity.';
+
+  for (const [name, v] of [['Power', A], ['Irregularity', B]]) if (has(v) && +v > 0) {
+    const nm = toNm(+v), other = 632.8;
+    r.equivalents.push([true, inFringes
+      ? `${name}: ${fmt(nm, 4)} nm, ${fmt(nm / λ)} waves of surface height at ${fmt(λ, 5)} nm, or ${fmt(nm / other * 2)} fringes at ${Math.abs(λ - other) < 1 ? '546.07' : other} nm`.replace(/or [\d.]+ fringes at 546\.07/, `or ${fmt(nm / E_LINE * 2)} fringes at 546.07`)
+      : `${name}: ${fmt(nm / E_LINE * 2)} fringes at 546.07 nm, or ${fmt(nm / other * 2)} fringes at ${other} nm`]);
+  }
+  if (inFringes && !wavelength) r.notes.push('No wavelength is given, so this uses 546.07 nm, the default in older editions. The 2015 edition says a drawing in fringes must state it.');
+  if (inFringes && !stated) r.notes.push('No unit is given, which means fringes. The 2015 edition prefers nanometres, so check if the numbers look large.');
+  if (has(B) && has(C) && +C > +B) r.notes.push('The ring-shaped limit is larger than the total irregularity it belongs to, so it has no effect. Check the drawing.');
+  return r;
+}
+
+const ANGLE = { "'": [1, '′'], '"': [1 / 60, '″'], '°': [60, '°'], mrad: [3.437747, ' mrad'], 'μrad': [0.003437747, ' µrad'], arcmin: [1, '′'], arcsec: [1 / 60, '″'], deg: [60, '°'] };
+const ANGLE_UNIT = `('|"|°|mrad|μrad|urad|arcmin|arcsec|deg)?`;
+
+function readCentring(body, code, aperture) {
+  const beam = code === '14';
+  const r = blank(beam ? 'Beam deviation' : 'Centring and tilt');
+  const datum = body.match(/\((?:[^()]*\bis\s+)?datum\s+([A-Z])\)/i);
+  if (datum) body = body.replace(datum[0], '').trim();
+  if (isDash(body)) {
+    r.summary = datum ? `This surface is datum ${datum[1].toUpperCase()}, the reference that other surfaces are measured from. It has no tilt limit of its own.` : `There is no requirement written here for ${beam ? 'beam deviation' : 'centring'}.`;
+    return r;
+  }
+  const m = match(body, `(Δ|delta)?\\s*${NUM}\\s*${ANGLE_UNIT}\\s*(?:\\(\\s*${NUM}\\s*(?:mm)?\\s*\\))?`);
+  if (!m) throw new CantRead('Expected an angle after the code, such as 4/3′ or 4/3′(0.05). Forms with separate x, y and z tilts aren’t read here.');
+  const [, cement, value, unit, shift] = m;
+  const [scale, mark] = ANGLE[(unit || '').toLowerCase().replace('urad', 'μrad')] || [null, ''];
+  const angle = value + mark;
+  const from = datum ? `datum ${datum[1].toUpperCase()}` : 'the reference axis on the drawing';
+  if (beam) r.summary = `Light going through the part may be bent off course by up to ${angle}.`;
+  else if (cement) r.summary = `The layer of cement may be wedge-shaped by up to ${angle}.`;
+  else r.summary = `The surface may be tilted by up to ${angle} from where it should sit relative to ${from}.`;
+  r.parts.push([(cement ? 'Δ' : '') + angle, beam ? 'Largest beam deviation' : cement ? 'Largest cement wedge angle' : 'Largest tilt angle']);
+  if (shift) {
+    r.summary += ` It may also sit up to ${shift} mm to one side.`;
+    r.parts.push([`(${shift})`, 'Largest sideways shift, in mm']);
+  }
+  if (datum) r.parts.push([`datum ${datum[1].toUpperCase()}`, 'The feature the tilt is measured from']);
+  if (scale === null) {
+    r.notes.push('No unit is given. ISO 10110-6 needs one, such as ′ for arcminutes or ″ for arcseconds, so ask which was meant.');
+    return r;
+  }
+  const minutes = value * scale, rad = minutes / 3437.747;
+  r.equivalents.push([true, `${fmt(minutes)}′ = ${fmt(minutes * 60)}″ = ${fmt(minutes / 60)}° = ${fmt(rad * 1000)} mrad`]);
+  if (!beam && !cement) {
+    if (aperture) r.equivalents.push([false, `About ${fmt(Math.tan(rad) * aperture)} mm of run-out, or thickness difference from edge to edge, across ${fmt(aperture, 5)} mm`]);
+    r.equivalents.push([false, `One tilted surface bends light by about ${fmt(minutes * 0.52)}′ in glass with an index of 1.52`]);
+  }
+  return r;
+}
+
+// Rules shared by MIL-PRF-13830B and the visibility method of ISO 10110-7.
+function visibility(r, s, d, aperture, iso) {
+  r.parts.push([String(s), `Scratch number: how visible the worst scratch may be, compared by eye with a reference set. It is not a width.`]);
+  r.parts.push([String(d), `Dig number: the largest pit may be ${fmt(d / 100)} mm across (${d} hundredths of a millimetre)`]);
+  if (aperture) {
+    const n = Math.ceil(aperture / 20 - 1e-9), size = fmt(aperture, 5);
+    r.parts.push([`Ø${size} mm`, `Digs at the full size: up to ${n}. All dig diameters added together: up to ${fmt(2 * n * d / 100)} mm.`]);
+    r.parts.push(['', `Scratches at the full number: up to ${fmt(aperture / 4)} mm in total length`]);
+    r.parts.push(['', `All scratches: multiply each number by its length ÷ ${size} mm. The sum may be up to ${s}, or ${fmt(s / 2)} if any scratch is at the full number.`]);
+  } else r.notes.push('Enter the clear aperture diameter to see how many digs and how much scratch length are allowed.');
+  if (!iso && d <= 10) r.notes.push('With a dig number of 10 or less, digs must be at least 1 mm apart.');
+  if (!iso) r.notes.push('Outside the clear aperture, the MIL default is 80-50 unless the drawing says otherwise.');
+  if (!SCRATCH_TO_LONG[s]) r.notes.push(`${s} isn’t one of the usual scratch numbers (80, 60, 40, 20 and 10), so check which reference set it should be compared with.`);
+  if (!DIG_TO_GRADE[d]) r.notes.push(`${d} isn’t one of the usual dig numbers (50, 40, 20, 10 and 5).`);
+}
+function toDimensional(r, s, d) {
+  if (!SCRATCH_TO_LONG[s] || !DIG_TO_GRADE[d]) return;
+  r.equivalents.push([false, `ISO 10110-7 by size: ${isoSpec(s, d)} for a 20 mm part, or ${isoSpec(s, d, true)} for a 100 mm part`]);
+  if (!PAIRS.some(([a, b]) => a === s && b === d)) r.notes.push(`${s}-${d} isn’t a pair in the published table, so the ISO version joins its separate scratch and dig values.`);
+}
+
+function readScratchDig(s, d, aperture) {
+  const r = blank('Scratch-dig (MIL-PRF-13830B)');
+  r.summary = `No scratch may look more obvious than a number ${s} reference scratch, and no pit may be wider than ${fmt(d / 100)} mm.`;
+  if (!s || !d) r.summary = 'A zero asks for no visible defects of that kind. It isn’t one of the usual scratch-dig numbers, so agree how it will be inspected.';
+  else visibility(r, s, d, aperture, false);
+  if (s && d) r.equivalents.push([false, `ISO 10110-7 by visibility: 5/${s}-${d}, with nearly the same rules`]);
+  toDimensional(r, s, d);
+  return r;
+}
+
+function readLetters(s, d) {
+  const r = blank('Scratch-dig by letter (measured sizes)');
+  const w = SCRATCH_LETTER[s], p = DIG_LETTER[d];
+  r.summary = `Scratches may be up to ${fmt(w * 1000)} µm wide and digs up to ${fmt(p)} mm across. Both are measured sizes.`;
+  r.parts.push([s, `Scratch letter: up to ${fmt(w)} mm (${fmt(w * 1000)} µm) wide`], [d, `Dig letter: up to ${fmt(p)} mm in diameter`]);
+  r.equivalents.push([true, `The dig limit is the same diameter as MIL dig number ${fmt(p * 100)}`]);
+  r.notes.push(`Letter ${s} is not the same as scratch number ${fmt(w * 1000)}. Letters limit the width, while numbers compare how visible a scratch is.`,
+    'Letter grades come from MIL-C-48497 and MIL-F-48616, which are mainly for coated parts and filters, and are used in ANSI/OEOSC OP1.002.');
+  return r;
+}
+
+// The scratch-dig numbers whose published ISO grade is nearest to this one.
+function nearestDig(a) {
+  const rows = [[0.04, '5'], [0.1, '10'], [0.16, '20'], [0.4, '40 or 50']];
+  const same = rows.find(([g]) => Math.abs(g - a) < 1e-9);
+  if (same) return `dig ${same[1]}`;
+  if (a < rows[0][0]) return 'finer than dig 5';
+  if (a > 0.4) return 'coarser than dig 50';
+  const i = rows.findIndex(([g]) => g > a);
+  return `dig between ${rows[i - 1][1]} and ${rows[i][1].slice(0, 2)}`;
+}
+function nearestScratch(n, w) {
+  const hit = Object.entries(SCRATCH_TO_LONG).filter(([, [, width]]) => Math.abs(width - w) < 1e-9);
+  if (!hit.length) return null;
+  return 'scratch ' + (hit.find(([, [count]]) => count === n) || hit[0])[0];
+}
+
+function readImperfections(body, aperture) {
+  const r = blank('Surface imperfections');
+  if (isDash(body)) return { ...r, summary: 'There is no requirement written here for surface imperfections.' };
+  const says = [], seen = {};
+  const fields = body.split(';').map(s => s.trim()).filter(Boolean);
+  if (match(body, '0')) return { ...r, summary: 'No surface imperfections are allowed.' };
+  fields.forEach((text, i) => {
+    let m;
+    const once = key => { if (seen[key]) throw new CantRead(`“${text}” repeats an earlier part of the callout.`); seen[key] = true; };
+    if ((m = match(text, `(C)?\\s*(\\d+)\\s*x\\s*${NUM}`)) && (m[1] || i === 0)) {
+      const coating = !!m[1], n = +m[2], a = +m[3], what = coating ? 'coating blemishes' : 'marks';
+      once(coating ? 'C' : 'main');
+      if (n === 0 || a === 0) { says.push(`No ${what} are allowed.`); r.parts.push([text, `No ${what} allowed`]); return; }
+      says.push(coating ? `The coating may also have up to ${plural(n, 'blemish', 'blemishes')} of grade ${fmt(a)}.`
+        : `The surface may have up to ${n === 1 ? '1 mark, such as a scratch or pit,' : `${n} marks, such as scratches or pits, each`} covering no more area than a ${fmt(a)} mm square.`);
+      const [count, grade] = gradeParts(n, a, what, coating ? 'blemish' : 'mark');
+      r.parts.push([(coating ? 'C' : '') + count[0], count[1]], [`×${grade[0]}`, grade[1]]);
+      if (coating) { r.equivalents.push([true, `Coating: grade ${fmt(a)} has the same area as a round spot ${fmt(a * 1.1284)} mm across`]); return; }
+      seen.grade = a;
+      r.equivalents.push([true, `Grade ${fmt(a)} has the same area as a round pit ${fmt(a * 1.1284)} mm across${a <= 1 && a >= 0.05 && !/;\s*W/i.test(body) ? `, or a scratch 2 mm long and ${fmt(a * a / 2)} mm wide` : ''}`]);
+      const area = n * a * a;
+      r.equivalents.push([true, `Total area of all marks: up to ${fmt(area)} mm²${aperture ? `, which is ${fmt(area / (Math.PI / 4 * aperture ** 2) * 100, 2)}% of a ${fmt(aperture, 5)} mm aperture` : ''}`]);
+      r.notes.push(smaller(n, a), `Marks of grade ${fmt(0.16 * a, 2)} or smaller aren’t counted. Clusters aren’t allowed.`);
+    } else if ((m = match(text, `(C)?\\s*(\\d+)\\s*-\\s*(\\d+)`)) && (m[1] || i === 0)) {
+      const s = +m[2], d = +m[3];
+      once(m[1] ? 'C' : 'main');
+      if (m[1]) {
+        says.push(`The coating is judged separately, as scratch-dig ${s}-${d}.`);
+        r.parts.push([`C${s}-${d}`, `Coating: scratch number ${s}, and digs up to ${fmt(d / 100)} mm across`]);
+        return;
+      }
+      seen.visibility = true;
+      says.push(`No scratch may look more obvious than a grade ${s} reference scratch, and no pit may be wider than ${fmt(d / 100)} mm.`);
+      visibility(r, s, d, aperture, true);
+      r.equivalents.push([false, `MIL-PRF-13830B: ${s}-${d}, with nearly the same rules`]);
+      toDimensional(r, s, d);
+      r.notes.push('The drawing should also name the make and model of the reference scratches, because sets from different makers don’t match.');
+    } else if ((m = match(text, `L\\s*(\\d+)\\s*x\\s*${NUM}`))) {
+      once('L');
+      const n = +m[1], w = +m[2];
+      seen.long = [n, w];
+      says.push(n ? `Up to ${plural(n, 'scratch', 'scratches')} longer than 2 mm may be present${n === 1 ? '' : ', each'} no wider than ${fmt(w * 1000)} µm.` : 'No scratches longer than 2 mm are allowed.');
+      r.parts.push([`L${n}×${fmt(w)}`, `Long scratches: up to ${n}, any length over 2 mm, ${fmt(w)} mm wide or less`]);
+    } else if ((m = match(text, `W\\s*${NUM}`))) {
+      once('W');
+      says.push(`No mark may be wider than ${fmt(m[1] * 1000)} µm.`);
+      r.parts.push([`W${m[1]}`, `Widest allowed mark, in mm`]);
+    } else if ((m = match(text, `E\\s*${NUM}`))) {
+      once('E');
+      says.push(`Chips may reach up to ${fmt(+m[1])} mm in from the edge.`);
+      r.parts.push([`E${m[1]}`, `Edge chips: any number, reaching ${fmt(+m[1])} mm or less from the edge towards the centre`]);
+    } else if (match(text, '(IVD|ISD|IMD|IVV|ISV)')) {
+      r.parts.push([text.toUpperCase(), 'Inspection method from ISO 14997']);
+    } else throw new CantRead(`“${text}” isn’t a form this page knows. Use 5/N×A or 5/S-D first, then C, L, W or E parts, separated by semicolons.`);
+  });
+  if (seen.W && seen.L) r.notes.push('ISO 10110-7 doesn’t allow W and L in the same callout, so check the drawing.');
+  if (!seen.E) r.notes.push('Edge chips aren’t mentioned, so they are allowed only if they stay out of the optically used area.');
+  if (seen.grade) {
+    const scratch = seen.long && seen.long[0] && nearestScratch(...seen.long);
+    r.equivalents.push([false, `Scratch-dig: ${nearestDig(seen.grade)}${scratch ? `, with ${scratch}` : ''}, going by grade alone and not by the number allowed`]);
+    if (!seen.long) r.notes.push('Long scratches have no separate limit here, so no scratch number can be suggested.');
+    else if (seen.long[0] && !scratch) r.notes.push('This long scratch width isn’t in the published table, so no scratch number can be suggested.');
+  }
+  r.summary = says.join(' ') || 'There is no limit written here for surface imperfections.';
+  return r;
+}
+
+function readLaser(body) {
+  const r = blank('Laser damage threshold');
+  if (isDash(body)) return { ...r, summary: 'There is no requirement for laser damage.' };
+  const fields = body.replace(/(\d) (?=\d{3}(\D|$))/g, '$1').split(';').map(s => s.trim()).filter(Boolean);
+  const m = match(fields[0], `${NUM}\\s*([mkMG]?)([JW])\\s*[/·. ]?\\s*cm\\s*\\^?\\s*(-?\\s*[12]|⁻[¹²]|[¹²])?`);
+  const wave = fields[1] && match(fields[1], `${NUM}\\s*(nm|μm|um)`), time = fields[2] && match(fields[2], `${NUM}\\s*(fs|ps|ns|μs|us|ms|s)`);
+  if (!m) throw new CantRead('Expected a threshold with its unit, such as 6/25 J/cm²; 1064 nm; 20 ns.');
+  const squared = /[2²]/.test(m[4] || ''), energy = m[3].toUpperCase() === 'J';
+  if (energy && !squared) throw new CantRead('An energy threshold should be in J/cm².');
+  const prefix = body.match(/\d\s*([mkMG]?)[JW]/)[1];
+  const value = `${m[1]} ${prefix}${m[3].toUpperCase()}/cm${squared ? '²' : ''}`;
+  r.summary = `The part must survive laser light of at least ${value}${wave ? ` at ${fields[1]}` : ''}${time ? `, with ${fields[2]} of ${energy || squared ? 'pulse length' : 'pulse length or exposure'}` : ''}.`;
+  r.parts.push([value, energy ? 'Energy density, for pulsed lasers' : squared ? 'Power density, for pulsed lasers' : 'Power per centimetre of beam width, for long pulses and continuous lasers']);
+  if (fields[1]) r.parts.push([fields[1], wave ? 'Laser wavelength' : 'Not recognised, but the wavelength belongs here']);
+  if (fields[2]) r.parts.push([fields[2], time ? 'Effective pulse length, or exposure time for a continuous laser' : 'Not recognised, but the pulse length belongs here']);
+  if (fields.length > 3) r.parts.push([fields.slice(3).join('; '), 'Extra test details, which this page doesn’t explain']);
+  if (!wave || !time) r.notes.push('The full form also gives the wavelength and pulse length. A threshold means little without them, so ask if they’re missing.');
+  r.notes.push('A threshold at one wavelength and pulse length can’t be read across to another.');
+  return r;
+}
+
+function readTexture(text) {
+  const polish = match(text, '(?:polish(?:ed)?\\s*)?P\\s*([1-4])?');
+  const band = `(?:${NUM}?\\s*-\\s*${NUM}\\s*(?:mm)?\\s*/\\s*)?`;
+  const rough = match(text, `(?:([GP])\\s*)?${band}Rq\\s*(?:<|=)?\\s*${NUM}\\s*(nm|μm|um)?`);
+  const r = blank('Surface texture');
+  if (match(text, 'G')) return { ...r, summary: 'The surface is ground (matt), not polished. No roughness limit is written here.' };
+  if (polish) {
+    const g = polish[1];
+    if (!g) return { ...r, summary: 'The surface must be polished smooth, with no limit on how rough it is.' };
+    r.summary = `The surface must be polished to an RMS roughness of ${POLISH[g]} nm or less.`;
+    r.parts.push(['P', 'Optically smooth (polished)'], [g, `Polish grade: Rq of ${POLISH[g]} nm or less, over a scale of 0.002 to 1 mm`]);
+    r.equivalents.push([true, `Rq ${POLISH[g] / 1000} µm, which is how it is written on a drawing`]);
+    r.notes.push('These roughness values are from the 2019 edition of ISO 10110-8. Earlier editions defined the grades by counting tiny defects along a line, so check the edition for an older drawing.');
+    return r;
+  }
+  if (rough) {
+    const [, kind, low, high, v, unit] = rough, um = /^nm$/i.test(unit || '') ? v / 1000 : +v;
+    r.summary = `The RMS roughness of the ${kind && kind.toUpperCase() === 'P' ? 'polished ' : kind ? 'ground ' : ''}surface must be ${fmt(um)} µm or less.`;
+    r.parts.push([`Rq ${v}`, `RMS roughness, in ${unit ? unit.replace('um', 'µm') : 'micrometres'}`]);
+    if (high) r.parts.push([`${low || ''}-${high}`, low ? `Measured over features from ${low} to ${high} mm` : `Measured over features up to ${high} mm`]);
+    r.equivalents.push([true, `Rq ${fmt(um)} µm = ${fmt(um * 1000)} nm`]);
+    const g = Object.keys(POLISH).find(k => Math.abs(POLISH[k] - um * 1000) < 1e-6);
+    if (g && +low === 0.002 && +high === 1) r.equivalents.push([true, `Polish grade P${g} in ISO 10110-8:2019`]);
+    return r;
+  }
+  return null;
+}
+
+// A flatness such as λ/4 at 632.8 nm, which isn't an ISO 10110 form but is common on drawings.
+function readWaves(text) {
+  const m = match(text, `(?:flatness\\s*)?(?:${NUM}\\s*)?(?:λ|lambda|waves?)\\s*(?:/\\s*${NUM})?\\s*(PV|P-V|RMS)?\\s*(?:(?:@|at)\\s*${NUM}\\s*(?:nm)?)?`);
+  if (!m || !(m[1] || m[2]) || +m[2] === 0 || +m[4] === 0) return null;
+  const waves = (+m[1] || 1) / (+m[2] || 1), λ = +m[4] || 632.8, nm = waves * λ, rms = /rms/i.test(m[3] || '');
+  const r = blank('Flatness or form in waves');
+  r.summary = `The surface may differ from its ideal shape by up to ${fmt(nm, 4)} nm${rms ? ' RMS' : ''}, if this is a surface tolerance.`;
+  r.parts.push([`${m[1] || ''}λ${m[2] ? '/' + m[2] : ''}`, `${fmt(waves)} of one wavelength`], [`${fmt(λ, 5)} nm`, m[4] ? 'Test wavelength' : 'Test wavelength assumed, because none is given']);
+  r.equivalents.push([true, `${fmt(waves * 2)} fringes at ${fmt(λ, 5)} nm, because one fringe is half a wave of surface height`]);
+  r.notes.push('This isn’t an ISO 10110 code. It doesn’t say if it covers power as well as irregularity, so ask if that matters.',
+    'If it describes the light instead of the surface (wavefront error), the numbers above don’t apply.');
+  if (!m[3]) r.notes.push('Without PV or RMS, it usually means PV, from the lowest point to the highest.');
+  return r;
+}
+
+function explain(raw, aperture) {
+  const text = normalise(raw);
+  const m = text.match(/^([01]?)([0-6])\s*\/\s*(.*)$/);
+  if (m && !(m[2] !== '6' && m[1] === '' && match(text, `[0-9]+/[0-9]+\\s*Rq.*`))) {
+    const [, stage, kind, body] = m, code = stage + kind;
+    const allowed = { '': '0123456', 0: '012', 1: '012345' };
+    if (!allowed[stage].includes(kind)) throw new CantRead(`${code}/ isn’t an ISO 10110 code.`);
+    if (!body) throw new CantRead(`Nothing follows the code ${code}/.`);
+    const r = code === '14' ? readCentring(body, code, aperture)
+      : kind === '0' ? readStress(body) : kind === '1' ? readBubbles(body) : kind === '2' ? readHomogeneity(body)
+      : kind === '3' ? readForm(body) : kind === '4' ? readCentring(body, code, aperture)
+      : kind === '5' ? readImperfections(body, aperture) : readLaser(body);
+    if (stage === '0') r.notes.unshift(`The 0 in ${code}/ means this applies to the raw material, before the part is made.`);
+    if (stage === '1') r.notes.unshift(`The 1 in ${code}/ means this applies to the finished assembly.`);
+    if (code === '10' && body === '5') r.notes.unshift('If you meant scratch-dig 10-5, type it with a hyphen.');
+    return r;
+  }
+  const bare = text.replace(/\b(MIL-(?:PRF|O)-13830[AB]?|MIL-C-48497A?|MIL-F-48616|scratch\s*[-\/&]?\s*(?:and\s*)?dig|S\s*[-\/]\s*D|surface quality)\b[:,]?/gi, '').trim();
+  let s;
+  if ((s = match(bare, '(\\d{1,3})\\s*[-/]\\s*(\\d{1,3})'))) return readScratchDig(+s[1], +s[2], aperture);
+  if ((s = match(bare, '([A-G])\\s*[-/]\\s*([A-H])'))) return readLetters(s[1].toUpperCase(), s[2].toUpperCase());
+  const known = readTexture(text) || readWaves(text);
+  if (known) return known;
+  throw new CantRead('This doesn’t look like a callout this page knows. Try an ISO 10110 code such as 5/5x0.25, or a scratch-dig such as 60-40.');
+}
+
+// ---------- Page ----------
+const EXAMPLES = ['5/5×0.25; C3×0.16; L1×0.01; E0.5', '60-40', '3/3(1); λ = 546.1 nm', '4/3′', '5/40-20', '1/3×0.16', '2/NH040;SW30', '0/10', '6/25 J/cm²; 1064 nm; 20 ns', 'P3', 'E-E'];
+
+function el(tag, text, ...children) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  node.append(...children);
+  return node;
+}
+function card(raw, aperture) {
+  const box = el('section', '', Object.assign(el('p', raw), { className: 'code' }));
+  let r;
+  try { r = explain(raw, aperture); } catch (error) {
+    if (!(error instanceof CantRead)) throw error;
+    box.append(Object.assign(el('p', error.message), { className: 'problem' }));
+    return box;
+  }
+  box.append(el('h2', r.title), Object.assign(el('p', r.summary), { className: 'summary' }));
+  if (r.parts.length) {
+    const body = el('tbody');
+    for (const [symbol, meaning] of r.parts) body.append(el('tr', '', el('th', symbol), el('td', meaning)));
+    box.append(el('h3', 'Piece by piece'), Object.assign(el('table', '', body), { className: 'parts' }));
+  }
+  if (r.equivalents.length) {
+    const list = Object.assign(el('ul'), { className: 'same' });
+    for (const [exact, text] of [...r.equivalents].sort((a, b) => b[0] - a[0]))
+      list.append(el('li', '', Object.assign(el('span', exact ? 'Same' : 'Approximate'), { className: exact ? 'tag' : 'tag rough' }), el('span', text)));
+    box.append(el('h3', 'Put another way'), list);
+  }
+  const notes = r.notes.filter(Boolean);
+  if (notes.length) box.append(el('h3', 'Good to know'), el('ul', '', ...notes.map(n => el('li', n))));
+  return box;
+}
+function update() {
+  const size = $('aperture').valueAsNumber, aperture = size > 0 ? size : null;
+  const items = $('callout').value.split('\n').flatMap(line => splitLine(line));
+  $('results').replaceChildren(...items.map(raw => card(raw, aperture)));
+  for (const b of $('examples').children) b.setAttribute('aria-pressed', b.textContent === $('callout').value.trim());
+}
+
+for (const text of EXAMPLES) {
+  const button = Object.assign(el('button', text), { type: 'button' });
+  button.addEventListener('click', () => { $('callout').value = text; update(); });
+  $('examples').append(button);
+}
+for (const [s, d] of PAIRS) $('conversion').tBodies[0].append(el('tr', '', el('th', `${s}-${d}`), el('td', isoSpec(s, d)), el('td', isoSpec(s, d, true))));
+$('callout').value = EXAMPLES[0];
+$('callout').addEventListener('input', update);
+$('aperture').addEventListener('input', update);
+update();
+</script>
+</body>
+</html>

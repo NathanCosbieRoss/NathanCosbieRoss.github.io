@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pressure window calculator</title>
+<meta name="description" content="Minimum thickness of a circular or rectangular optical window under pressure.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input, select {
+    width: 100%; height: 40px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  #message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    margin-top: 16px; height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  fieldset { border: 0; padding: 0; margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  legend { font-size: 13px; color: var(--muted); margin-bottom: 4px; padding: 0; }
+  fieldset label { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 32px; font-size: 15px; color: var(--text); cursor: pointer; }
+  input[type=radio] { width: 18px; height: 18px; margin: 0; accent-color: var(--heading); }
+  .results { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .results p { font-size: 13px; color: var(--muted); }
+  ul { padding-left: 20px; }
+  li + li { margin-top: 6px; }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html" aria-current="true">Tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+  <h1>Pressure window calculator</h1>
+  <p>Minimum thickness of a flat window with a pressure difference across it</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>Window</h2>
+      <fieldset>
+        <legend>Shape</legend>
+        <label><input type="radio" name="shape" value="circle" checked> Circular</label>
+        <label><input type="radio" name="shape" value="rectangle"> Rectangular</label>
+      </fieldset>
+      <div class="grid">
+        <div data-for="circle"><label for="diameter">Free diameter (mm)</label><input id="diameter" type="number" step="any" min="0" value="50"></div>
+        <div data-for="rectangle" hidden><label for="length">Free length (mm)</label><input id="length" type="number" step="any" min="0" value="60"></div>
+        <div data-for="rectangle" hidden><label for="width">Free width (mm)</label><input id="width" type="number" step="any" min="0" value="40"></div>
+        <div><label for="pressure">Pressure difference</label><input id="pressure" type="number" step="any" min="0" value="1"></div>
+        <div><label for="unit">Pressure unit</label><select id="unit"></select></div>
+      </div>
+      <div class="grid">
+        <div><label for="material">Material</label><select id="material"></select></div>
+        <div><label for="strength">Material strength (MPa)</label><input id="strength" type="number" step="any" min="0"></div>
+        <div><label for="safety">Safety factor</label><input id="safety" type="number" step="any" min="1" value="4"></div>
+      </div>
+      <p class="hint">Free sizes are the unsupported opening, not the full size of the window. For a vacuum chamber in normal air, the pressure difference is 1 atm. Choosing a material fills in a typical strength, which you can change.</p>
+      <button type="reset">Reset</button>
+    </section>
+  </form>
+
+  <section>
+    <h2>Minimum thickness</h2>
+    <p id="message" role="status" hidden></p>
+    <dl class="results">
+      <div><dt>Unclamped edge</dt><dd id="out-unclamped"></dd><p>Resting on a seal or O-ring</p></div>
+      <div><dt>Clamped edge</dt><dd id="out-clamped"></dd><p>Held rigidly all the way round</p></div>
+      <div><dt>Allowed stress</dt><dd id="out-stress"></dd><p>Strength divided by safety factor</p></div>
+    </dl>
+    <p class="hint">If you aren’t sure how the edge will be held, use the thicker figure. That is usually the unclamped one, but a nearly square window can need more when clamped, because clamping adds stress along its edges.</p>
+    <p class="hint" id="thick" hidden>This window is thick compared with its opening, so the thin-plate formula is only a rough guide here.</p>
+  </section>
+
+  <section>
+    <h2>What this assumes</h2>
+    <ul>
+      <li>The pressure is steady and even, and the window is flat, with uniform thickness and undamaged surfaces and edges.</li>
+      <li>Strengths are typical published values. Real strength varies with grade, crystal orientation, polish, scratches and time under load, and other sources can differ by a factor of two or more.</li>
+      <li>A safety factor of 4 is common for laboratory use. Use a higher one where a failure could hurt someone, or for shock, pressure cycling or heating.</li>
+      <li>Only breakage is considered. Bending may still affect image quality.</li>
+    </ul>
+    <p class="hint">This is a first estimate. Have the design checked and pressure tested before anyone relies on it.</p>
+  </section>
+
+  <footer>
+    Thickness = opening × √(k × safety factor × pressure ÷ strength), using the shorter side of a rectangle. For a circle, k is 0.3125 unclamped and 0.1875 clamped. For a rectangle, k comes from the tables in Roark’s Formulas for Stress and Strain. Strengths from <a href="https://www.crystran.com/wp-content/uploads/2025/09/design-of-pressure-windows_1-1.pdf">Crystran</a>, except silicon, from <a href="https://mmrc.caltech.edu/FTIR/Literature/General/IR_UV-Vis_Optical_Materials.pdf">Caltech</a>.
+  </footer>
+</main>
+
+<script>
+// Typical rupture modulus or apparent elastic limit, in MPa.
+const MATERIALS = {
+  'N-BK7': 63.5,
+  'Fused silica': 55,
+  'Sapphire': 276,
+  'Calcium fluoride': 36.5,
+  'Magnesium fluoride': 49.6,
+  'Barium fluoride': 26.9,
+  'Lithium fluoride': 11.2,
+  'Zinc selenide': 55.1,
+  'Zinc sulfide (FLIR grade)': 103.4,
+  'Germanium': 89.6,
+  'Silicon': 62,
+  'KRS-5': 26.2,
+};
+const CUSTOM = 'Custom…';
+const UNITS = { bar: 0.1, atm: 0.101325, psi: 0.00689476, kPa: 0.001, MPa: 1 };
+
+// Peak stress = k · pressure · (opening / thickness)².
+// Circle: k = K/4, with K = 1.25 unclamped (covers Poisson's ratios up to 1/3) and 0.75 clamped.
+const CIRCLE = { unclamped: 0.3125, clamped: 0.1875 };
+// Rectangle: Roark's coefficients as [length / width, k]. The opening is the shorter side.
+const RECTANGLE = {
+  unclamped: [[1, 0.2874], [1.2, 0.3762], [1.4, 0.4530], [1.6, 0.5172], [1.8, 0.5688], [2, 0.6102], [3, 0.7134], [4, 0.7410], [5, 0.7476], [Infinity, 0.75]],
+  clamped: [[1, 0.3078], [1.2, 0.3834], [1.4, 0.4356], [1.6, 0.4680], [1.8, 0.4872], [2, 0.4974], [Infinity, 0.5]],
+};
+
+function interpolate(table, ratio) {
+  const i = table.findIndex(([r]) => ratio <= r);
+  const [r1, k1] = table[i];
+  if (ratio === r1 || r1 === Infinity) return k1;
+  const [r0, k0] = table[i - 1];
+  return k0 + (k1 - k0) * (ratio - r0) / (r1 - r0);
+}
+
+// Sizes in mm, pressure and strength in MPa. For a circle, pass the diameter only.
+function minimumThickness({ edge, size, otherSize, pressure, strength, safety }) {
+  const opening = otherSize ? Math.min(size, otherSize) : size;
+  const k = otherSize ? interpolate(RECTANGLE[edge], Math.max(size, otherSize) / opening) : CIRCLE[edge];
+  return opening * Math.sqrt(k * safety * pressure / strength);
+}
+
+const $ = id => document.getElementById(id);
+const value = id => $(id).valueAsNumber || 0;
+
+function show(id, text, unit) {
+  $(id).textContent = text;
+  if (text === '–') return;
+  const small = document.createElement('small');
+  small.textContent = ' ' + unit;
+  $(id).append(small);
+}
+
+function update() {
+  const shape = document.querySelector('[name=shape]:checked').value;
+  document.querySelectorAll('[data-for]').forEach(el => { el.hidden = el.dataset.for !== shape; });
+  const circle = shape === 'circle';
+
+  const window = {
+    size: value(circle ? 'diameter' : 'length'),
+    otherSize: circle ? 0 : value('width'),
+    pressure: value('pressure') * UNITS[$('unit').value],
+    strength: value('strength'),
+    safety: value('safety'),
+  };
+
+  const problem =
+    circle && !(window.size > 0) ? 'Enter a free diameter.' :
+    !circle && !(window.size > 0 && window.otherSize > 0) ? 'Enter a free length and width.' :
+    !(window.pressure > 0) ? 'Enter a pressure difference above 0.' :
+    !(window.strength > 0) ? 'Enter a material strength.' :
+    !(window.safety >= 1) ? 'Enter a safety factor of 1 or more.' : '';
+  $('message').textContent = problem;
+  $('message').hidden = !problem;
+
+  // Round up, so the figure shown is never below the calculated minimum.
+  const roundUp = t => (Math.ceil(t * 100 - 1e-9) / 100).toFixed(2);
+  const thickness = edge => minimumThickness({ ...window, edge });
+  show('out-unclamped', problem ? '–' : roundUp(thickness('unclamped')), 'mm');
+  show('out-clamped', problem ? '–' : roundUp(thickness('clamped')), 'mm');
+  show('out-stress', problem ? '–' : (window.strength / window.safety).toFixed(1), 'MPa');
+
+  const thickest = Math.max(thickness('unclamped'), thickness('clamped'));
+  const opening = circle ? window.size : Math.min(window.size, window.otherSize);
+  $('thick').hidden = Boolean(problem) || thickest <= opening / 5;
+}
+
+function fillStrength() {
+  const strength = MATERIALS[$('material').value];
+  if (strength) $('strength').value = strength;
+}
+
+for (const name of [...Object.keys(MATERIALS), CUSTOM]) $('material').add(new Option(name));
+for (const name of Object.keys(UNITS)) $('unit').add(new Option(name));
+$('material').addEventListener('input', fillStrength);
+$('strength').addEventListener('input', () => { $('material').value = CUSTOM; });
+$('form').addEventListener('input', update);
+$('form').addEventListener('submit', event => event.preventDefault());
+$('form').addEventListener('reset', () => setTimeout(() => { fillStrength(); update(); }));
+fillStrength();
+update();
+</script>
+</body>
+</html>

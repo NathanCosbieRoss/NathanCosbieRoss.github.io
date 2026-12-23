@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field of view calculator</title>
+<meta name="description" content="Coverage, angle of view and pixel resolution from a camera sensor, focal length and distance.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  .hint.warn { color: var(--text); }
+  svg { display: block; width: 100%; height: auto; margin-bottom: 16px; }
+  svg text { font-size: 15px; fill: var(--text); }
+  .grid.wide { grid-template-columns: minmax(0, 376px); }
+  .glass { fill: var(--surface-2); stroke: var(--field); stroke-width: 1.5; }
+  .ray { fill: none; stroke: var(--heading); stroke-width: 2.5; }
+  .guide { fill: none; stroke: var(--muted); stroke-dasharray: 5 5; }
+  .dim { fill: none; stroke: var(--muted); }
+  .beam { fill: var(--heading); fill-opacity: .16; stroke: var(--heading); stroke-width: 1.5; }
+  @media (max-width: 560px) { svg text { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html" aria-current="true">Tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+  <h1>Field of view calculator</h1>
+  <p>What a camera and lens will cover, and the detail each pixel sees</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>Sensor</h2>
+      <div class="grid wide">
+        <label>Sensor<select id="sensor"></select></label>
+      </div>
+      <div class="grid">
+        <label>Pixels across<input id="across" type="number" step="1" min="1"></label>
+        <label>Pixels down<input id="down" type="number" step="1" min="1"></label>
+        <label>Pixel size (µm)<input id="pixel" type="number" step="any" min="0"></label>
+      </div>
+      <p class="hint" id="sensor-size"></p>
+    </section>
+    <section>
+      <h2>Lens and distance</h2>
+      <div class="grid">
+        <label>Focal length (mm)<input id="focal" type="number" step="any" min="0" value="25"></label>
+        <label>Distance to object (mm)<input id="distance" type="number" step="any" min="0" value="500"></label>
+      </div>
+      <p class="hint">Distance is from the lens to the object. For close work the exact point inside the lens matters, so allow for a few millimetres of difference.</p>
+    </section>
+  </form>
+
+  <section>
+    <h2>Coverage</h2>
+    <p id="message" class="message" role="status" hidden></p>
+    <svg id="diagram" viewBox="0 0 640 250" role="img" aria-label="Top view of the sensor, lens and field of view"></svg>
+    <dl class="results">
+      <div><dt>Width</dt><dd id="out-width"></dd></div>
+      <div><dt>Height</dt><dd id="out-height"></dd></div>
+      <div><dt>Diagonal</dt><dd id="out-diagonal"></dd></div>
+      <div><dt>Angle of view across</dt><dd id="out-angle"></dd></div>
+      <div><dt>Angle of view down</dt><dd id="out-angle-down"></dd></div>
+      <div><dt>Magnification</dt><dd id="out-magnification"></dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Resolution</h2>
+    <dl class="results">
+      <div><dt>Size of one pixel</dt><dd id="out-pixel"></dd></div>
+      <div><dt>Pixels per mm</dt><dd id="out-density"></dd></div>
+      <div><dt>Finest line pair</dt><dd id="out-pair"></dd></div>
+      <div><dt>Lens resolution needed</dt><dd id="out-nyquist"></dd></div>
+    </dl>
+    <p class="hint">Size of one pixel is measured at the object. The finest line pair is two pixels wide, the best the sensor can record, and the lens must resolve the figure shown at the sensor to reach it. For reliable measurement or detection, allow three or more pixels across the smallest feature.</p>
+  </section>
+
+  <section>
+    <h2>Find a focal length</h2>
+    <form id="finder">
+      <div class="grid">
+        <label>Width to cover (mm)<input id="want-width" type="number" step="any" min="0" value="200"></label>
+        <label>Height to cover (mm)<input id="want-height" type="number" step="any" min="0" placeholder="Any"></label>
+      </div>
+    </form>
+    <dl class="results" style="margin-top: 16px"><div><dt>Longest focal length</dt><dd id="out-focal"></dd></div></dl>
+    <p class="hint">Uses the sensor and distance above. Choose a standard lens at or below this focal length to fit everything in.</p>
+  </section>
+
+  <footer>
+    For a thin lens focused on the object, with no distortion. Telecentric lenses don’t follow these formulas. Sensor sizes are from published camera and sensor specifications.
+  </footer>
+</main>
+
+<script>
+// Effective pixels across and down, and pixel size in µm.
+const SENSORS = {
+  '1/2.9" 1.6 MP (IMX273)': [1440, 1080, 3.45],
+  '1/2.9" 0.4 MP (IMX287)': [720, 540, 6.9],
+  '1/2.3" 12 MP (IMX477)': [4056, 3040, 1.55],
+  '1/1.8" 3 MP (IMX265)': [2048, 1536, 3.45],
+  '1/1.7" 12 MP (IMX226)': [4000, 3000, 1.85],
+  '1/1.2" 2.3 MP (IMX174)': [1920, 1200, 5.86],
+  '2/3" 5 MP (IMX264)': [2448, 2048, 3.45],
+  '1" 9 MP (IMX267)': [4096, 2160, 3.45],
+  '1" 20 MP (IMX183)': [5472, 3648, 2.4],
+  '1.1" 12 MP (IMX304)': [4096, 3000, 3.45],
+  'APS-C 26 MP (IMX571)': [6252, 4176, 3.76],
+  'Full frame 61 MP (IMX455)': [9576, 6388, 3.76],
+};
+const DEFAULT = '2/3" 5 MP (IMX264)';
+const CUSTOM = 'Custom…';
+
+const $ = id => document.getElementById(id);
+const RAD = Math.PI / 180;
+
+function show(id, number, places, unit) {
+  const known = Number.isFinite(number);
+  $(id).textContent = known ? (Math.abs(number) < 0.5 * 10 ** -places ? 0 : number).toFixed(places) + (unit === '°' ? unit : '') : '–';
+  if (known && unit && unit !== '°') {
+    const small = document.createElement('small');
+    small.textContent = ' ' + unit;
+    $(id).append(small);
+  }
+}
+
+function report(id, text) {
+  $(id).textContent = text;
+  $(id).hidden = !text;
+}
+
+// Thin lens focused at the given distance: image size over object size.
+const magnificationOf = (focal, distance) => focal / (distance - focal);
+const focalFor = (magnification, distance) => distance * magnification / (1 + magnification);
+const angleOf = (size, distance) => 2 * Math.atan(size / 2 / distance);
+
+// Picks a readable unit for a length in mm.
+function showLength(id, mm) {
+  if (mm < 0.1) show(id, mm * 1000, 2, 'µm');
+  else if (mm < 10000) show(id, mm, mm < 10 ? 3 : mm < 1000 ? 2 : 1, 'mm');
+  else show(id, mm / 1000, 2, 'm');
+}
+
+function draw(angle) {
+  if (!angle) { $('diagram').innerHTML = ''; return; }
+  // Angles are to scale; the object moves closer when the view is too wide to fit.
+  const lens = 150, middle = 105, slope = Math.tan(angle / 2);
+  const reach = Math.min(330, 85 / slope), far = lens + reach, half = reach * slope;
+  const back = Math.min(80, 85 / slope), small = back * slope;
+  const text = id => $(id).textContent;
+  $('diagram').innerHTML = `
+    <path class="beam" d="M${lens},${middle} L${far},${middle - half} V${middle + half} Z"/>
+    <path class="ray" d="M${far},${middle - half} V${middle + half}"/>
+    <path class="guide" d="M${lens - back},${middle - small} L${lens},${middle} L${lens - back},${middle + small}"/>
+    <path class="ray" d="M${lens - back},${middle - small} V${middle + small}"/>
+    <ellipse class="glass" cx="${lens}" cy="${middle}" rx="7" ry="34"/>
+    <path class="dim" d="M${lens},205 H${far} M${lens},199 v12 M${far},199 v12"/>
+    <text x="${far + 12}" y="${middle + 5}">${text('out-width')}</text>
+    <text x="${(lens + far) / 2}" y="238" text-anchor="middle">${$('distance').value} mm</text>`;
+}
+
+function findProblem({ across, down, pixel, focal, distance }) {
+  if (!(across > 0 && down > 0)) return 'Enter the number of pixels across and down.';
+  if (!(pixel > 0)) return 'Enter a pixel size.';
+  if (!(focal > 0)) return 'Enter a focal length.';
+  if (!(distance > 0)) return 'Enter a distance.';
+  if (distance <= focal) return 'The object has to be further away than the focal length for the lens to form an image.';
+  return '';
+}
+
+function update() {
+  const value = id => $(id).valueAsNumber;
+  const input = {};
+  for (const id of ['across', 'down', 'pixel', 'focal', 'distance']) input[id] = value(id);
+  const { across, down, focal, distance } = input;
+  const pixel = input.pixel / 1000;
+  const width = across * pixel, height = down * pixel;
+  $('sensor-size').textContent = width > 0 && height > 0
+    ? `Sensor area ${width.toFixed(2)} × ${height.toFixed(2)} mm, diagonal ${Math.hypot(width, height).toFixed(2)} mm.` : '';
+
+  const problem = findProblem(input);
+  report('message', problem);
+  const m = problem ? NaN : magnificationOf(focal, distance);
+  showLength('out-width', width / m);
+  showLength('out-height', height / m);
+  showLength('out-diagonal', Math.hypot(width, height) / m);
+  const angle = angleOf(width / m, distance);
+  show('out-angle', angle / RAD, 2, '°');
+  show('out-angle-down', angleOf(height / m, distance) / RAD, 2, '°');
+  show('out-magnification', m, m < 0.01 ? 5 : 4, '×');
+  showLength('out-pixel', pixel / m);
+  show('out-density', m / pixel, m / pixel < 1 ? 4 : 2);
+  showLength('out-pair', 2 * pixel / m);
+  show('out-nyquist', problem ? NaN : 1 / (2 * pixel), 0, 'lp/mm');
+  draw(angle);
+
+  // The tighter of the two directions sets the focal length.
+  const wants = [[width, value('want-width')], [height, value('want-height')]].filter(([, want]) => want > 0);
+  const needed = Math.min(...wants.map(([size, want]) => size / want));
+  show('out-focal', distance > 0 && needed > 0 ? focalFor(needed, distance) : NaN, 2, 'mm');
+}
+
+function useSensor() {
+  const preset = SENSORS[$('sensor').value];
+  if (preset) ['across', 'down', 'pixel'].forEach((id, i) => { $(id).value = preset[i]; });
+}
+
+for (const name of [...Object.keys(SENSORS), CUSTOM]) $('sensor').add(new Option(name));
+$('sensor').value = DEFAULT;
+useSensor();
+$('form').addEventListener('input', event => {
+  if (event.target.id === 'sensor') useSensor();
+  else if (['across', 'down', 'pixel'].includes(event.target.id)) $('sensor').value = CUSTOM;
+  update();
+});
+$('finder').addEventListener('input', update);
+for (const id of ['form', 'finder']) $(id).addEventListener('submit', event => event.preventDefault());
+update();
+</script>
+</body>
+</html>

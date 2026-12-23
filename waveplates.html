@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waveplates</title>
+<meta name="description" content="See how half-wave and quarter-wave plates turn polarised light or make it circular.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58;
+    --fast: #2563eb; --slow: #c2570c; --sheet: rgba(49, 45, 88, .13);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2;
+      --fast: #4a86f0; --slow: #d9652b; --sheet: rgba(184, 179, 226, .16);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 1020px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  button, input { font: inherit; color: var(--text); }
+  button { min-height: 36px; padding: 4px 12px; cursor: pointer; color: var(--heading); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; text-align: left; }
+  button:hover { background: var(--surface-2); }
+  button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  :focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  #presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .answer { min-height: 78px; max-width: 80ch; }
+  #verdict { font-size: 18px; font-weight: 600; color: var(--heading); }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: end; margin-bottom: 10px; }
+  .controls label { font-size: 13px; color: var(--muted); }
+  .controls .tick { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+  .tick input { width: 18px; height: 18px; accent-color: var(--brand); }
+  input[type=range] { display: block; width: 220px; height: 28px; accent-color: var(--heading); }
+  output { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #play { margin-left: auto; }
+  canvas { display: block; width: 100%; }
+  #scene { height: 250px; }
+  .views { display: grid; gap: 16px; }
+  figcaption { font-size: 14px; font-weight: 600; color: var(--heading); }
+  figure p { font-size: 13px; color: var(--muted); }
+  footer { font-size: 13px; color: var(--muted); max-width: 80ch; display: grid; gap: 6px; }
+  footer a { color: var(--heading); }
+  @media (max-width: 700px) {
+    #scene { height: 175px; }
+    .controls label:not(.tick), input[type=range] { width: 100%; }
+    #play { margin-left: 0; }
+    .answer { min-height: 130px; }
+  }
+  .views { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .views canvas { height: 230px; margin-top: 8px; }
+  @media (max-width: 860px) {
+    .views { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .views figure:first-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 700px) { .views { gap: 10px; } .views .panel { padding: 12px 10px; } .views canvas { height: 170px; } .views figure:first-child canvas { height: 210px; } }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="index.html">Tools</a>
+    <a href="visualisers.html" aria-current="true">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+  <h1>Waveplates</h1>
+  <p>See how a clear plate can turn polarised light, or make it spin</p>
+</div></header>
+
+<main>
+  <div id="presets" role="group" aria-label="Examples"></div>
+  <div class="answer" role="status"><p id="verdict"></p><p id="why"></p></div>
+  <section class="panel">
+    <div class="controls">
+      <label>Turn the plate <output id="axis-text" for="axis"></output> <input id="axis" type="range" min="-90" max="90" step="0.5"></label>
+      <label>Delay of the slow part <output id="delay-text" for="delay"></output> <input id="delay" type="range" min="0" max="1" step="0.01"></label>
+      <label class="tick"><input id="has-last" type="checkbox"> Add a polariser after it</label>
+      <label id="last-label">Turn the polariser <output id="last-text" for="last"></output> <input id="last" type="range" min="0" max="180"></label>
+      <button id="play" type="button"></button>
+    </div>
+    <canvas id="scene" role="img"></canvas>
+  </section>
+  <div class="views">
+    <figure class="panel">
+      <figcaption>The two parts of the light</figcaption>
+      <p>The plate splits the light in two and slows one part more.</p>
+      <canvas id="parts" role="img"></canvas>
+    </figure>
+    <figure class="panel">
+      <figcaption>Light going in</figcaption>
+      <p>Seen head-on.</p>
+      <canvas id="in" role="img"></canvas>
+    </figure>
+    <figure class="panel">
+      <figcaption>Light coming out</figcaption>
+      <p>Seen head-on.</p>
+      <canvas id="out" role="img"></canvas>
+    </figure>
+  </div>
+  <footer>
+    <p>A waveplate is a thin slice of clear crystal or stretched plastic. Light vibrating along its fast direction (blue) goes through quicker than light vibrating along its slow direction (orange). The two parts join up again on the way out, but no longer in step.</p>
+    <p>A half-wave plate delays the slow part by half a wave, and a quarter-wave plate by a quarter. A real plate gives its exact delay at the colour it was made for, and a different delay at other colours.</p>
+    <p>The head-on views look back towards the light source, and angles are measured clockwise from upright. The numbers are for a perfect plate that loses no light. The pictures are not to scale: there are many more waves inside a real plate.</p>
+    <p>New to this? Start with <a href="polarisers.html">polarisers</a>.</p>
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id), RAD = Math.PI / 180, TURN = 2 * Math.PI;
+const DARK = matchMedia('(prefers-color-scheme: dark)');
+let ink = {};
+function readColours() {
+  const style = getComputedStyle(document.documentElement);
+  for (const name of ['fast', 'slow', 'text', 'muted', 'heading', 'field', 'border', 'surface', 'sheet']) ink[name] = style.getPropertyValue('--' + name).trim();
+}
+const percent = v => `${+(100 * v).toFixed(1)}%`;
+// Screen brightness (sRGB) for a fraction of light, so half the light looks right to the eye.
+function shade(light) {
+  const v = Math.round(255 * (light <= 0.0031308 ? 12.92 * light : 1.055 * light ** (1 / 2.4) - 0.055));
+  return `rgb(${v},${v},${v})`;
+}
+
+// ---------- Drawing ----------
+// Angles are clockwise from upright, seen looking back towards the light source.
+const direction = angle => [Math.sin(angle * RAD), Math.cos(angle * RAD)]; // [right, up]
+const lift = ([x, y]) => [0.42 * x, -y - 0.2 * x]; // the same direction in the slanted view of the beam
+
+function prepare(canvas) {
+  const ratio = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  const W = Math.round(w * ratio), H = Math.round(h * ratio);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  return { ctx, w, h };
+}
+function line(ctx, points, colour, width = 1, alpha = 1) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.globalAlpha = alpha;
+  ctx.stroke(); ctx.globalAlpha = 1;
+}
+function arrow(ctx, [x0, y0], [x1, y1], colour, width = 2, both = true) {
+  const a = Math.atan2(y1 - y0, x1 - x0), size = 4 + width * 1.5;
+  line(ctx, [[x0, y0], [x1, y1]], colour, width);
+  const head = (x, y, b) => line(ctx, [[x - size * Math.cos(b - 0.5), y - size * Math.sin(b - 0.5)], [x, y], [x - size * Math.cos(b + 0.5), y - size * Math.sin(b + 0.5)]], colour, width);
+  head(x1, y1, a);
+  if (both) head(x0, y0, a + Math.PI);
+}
+function text(ctx, words, x, y, { colour = ink.muted, bold = false, align = 'center', size = 12, halo = false } = {}) {
+  ctx.font = `${bold ? '600 ' : ''}${size}px 'Segoe UI', system-ui, sans-serif`;
+  ctx.fillStyle = colour; ctx.textAlign = align;
+  if (halo) { ctx.strokeStyle = ink.surface; ctx.lineWidth = 4; ctx.strokeText(words, x, y); }
+  ctx.fillText(words, x, y);
+}
+// Outline of a disc standing across the beam.
+function disc(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let a = 0; a < 360; a += 6) { const [u, v] = lift(direction(a)); ctx.lineTo(x + u * r, y + v * r); }
+  ctx.closePath();
+}
+function polariser(ctx, x, y, r, angle) {
+  const [dx, dy] = direction(angle);
+  disc(ctx, x, y, r); ctx.fillStyle = ink.surface; ctx.globalAlpha = 0.55; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.fillStyle = ink.sheet; ctx.fill();
+  for (let i = -3; i <= 3; i++) {
+    const off = i / 4 * r, half = Math.sqrt(r * r - off * off);
+    const ends = [-half, half].map(s => { const [u, v] = lift([dx * s + dy * off, dy * s - dx * off]); return [x + u, y + v]; });
+    line(ctx, ends, ink.heading, i ? 1 : 2, i ? 0.45 : 1);
+  }
+  disc(ctx, x, y, r); ctx.strokeStyle = ink.heading; ctx.lineWidth = 1.5; ctx.stroke();
+}
+// A travelling wave from x0 to x1. field(phase) gives [right, up].
+function wave(ctx, x0, x1, y, size, wavelength, time, field, colour) {
+  line(ctx, [[x0, y], [x1, y]], ink.field, 1, 0.7);
+  const at = x => { const [u, v] = lift(field(time - TURN * x / wavelength)); return [x + u * size, y + v * size]; };
+  for (let x = Math.ceil(x0 / 5) * 5; x <= x1; x += 5) line(ctx, [[x, y], at(x)], colour, 1, 0.3);
+  const points = [];
+  for (let x = x0; x <= x1; x += 1.5) points.push(at(x));
+  line(ctx, points, colour, 2);
+}
+function screen(ctx, x, y, r, light) {
+  const box = [[-1.05, -1.05], [1.05, -1.05], [1.05, 1.05], [-1.05, 1.05]].map(lift);
+  ctx.beginPath(); box.forEach(([u, v]) => ctx.lineTo(x + u * r, y + v * r)); ctx.closePath();
+  ctx.fillStyle = '#0c0d11'; ctx.fill(); ctx.strokeStyle = ink.field; ctx.lineWidth = 1.5; ctx.stroke();
+  disc(ctx, x, y, r * 0.72); ctx.fillStyle = shade(light); ctx.fill();
+}
+
+// ---------- Movement ----------
+let time = 0, last = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tick(now) {
+  if (!playing) return;
+  time += Math.min(now - last, 50) * 0.0022; last = now;
+  drawMoving();
+  requestAnimationFrame(tick);
+}
+function setPlaying(on) {
+  playing = on;
+  $('play').textContent = on ? 'Pause the waves' : 'Move the waves';
+  if (on) { last = performance.now(); requestAnimationFrame(tick); }
+}
+function start() {
+  $('play').onclick = () => setPlaying(!playing);
+  readColours(); refresh(); setPlaying(playing);
+  new ResizeObserver(refresh).observe(document.querySelector('main'));
+  DARK.addEventListener('change', () => { readColours(); refresh(); });
+}
+function presets(list, choose) {
+  for (const p of list) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = p.name; b.onclick = () => choose(p);
+    $('presets').append(b);
+  }
+}
+const markPreset = (list, matches) => list.forEach((p, i) => $('presets').children[i].setAttribute('aria-pressed', matches(p)));
+
+// ---------- Light ----------
+const PRESETS = [
+  { name: 'Half-wave: turn the light', delay: 0.5, axis: 45, last: null },
+  { name: 'Quarter-wave: make it circular', delay: 0.25, axis: 45, last: null },
+  { name: 'Plate lined up: no change', delay: 0.25, axis: 0, last: null },
+  { name: 'Get light past a crossed polariser', delay: 0.5, axis: 45, last: 90 },
+];
+let state = { delay: 0.5, axis: 45, last: null }, keptLast = 90;
+
+// The light going in is upright. It splits into a part along the fast direction and a part along
+// the slow direction, and the slow part comes out late by the delay.
+function split({ axis }) {
+  const slowAxis = axis > 0 ? axis - 90 : axis + 90; // the end of the slow line that points upwards
+  return { fast: direction(axis), slow: direction(slowAxis), slowAxis, a: Math.cos(axis * RAD), b: Math.abs(Math.sin(axis * RAD)) };
+}
+function output(s) {
+  const { fast, slow, a, b } = split(s), late = s.delay * TURN;
+  return p => { const f = a * Math.cos(p), g = b * Math.cos(p - late); return [f * fast[0] + g * slow[0], f * fast[1] + g * slow[1]]; };
+}
+// Shape of the light coming out, from the field a quarter of a cycle apart.
+function shape(s) {
+  const field = output(s), [x0, y0] = field(0), [x1, y1] = field(Math.PI / 2);
+  const upright = y0 * y0 + y1 * y1 - x0 * x0 - x1 * x1, slant = 2 * (x0 * y0 + x1 * y1), spin = 2 * (x0 * y1 - y0 * x1);
+  return { angle: Math.atan2(slant, upright) / 2 / RAD, spin }; // spin 1 is a circle, anticlockwise; 0 is a line
+}
+function passed(s) {
+  if (s.last === null) return 1;
+  const field = output(s), [dx, dy] = direction(s.last);
+  return [0, Math.PI / 2].reduce((sum, p) => { const [x, y] = field(p); return sum + (x * dx + y * dy) ** 2; }, 0);
+}
+const waves = d => ({ 0: 'none', 0.25: '¼ wave', 0.5: '½ wave', 0.75: '¾ wave', 1: '1 whole wave' })[d] ?? `${d} of a wave`;
+
+function explain() {
+  const { delay, axis, last } = state, { angle, spin } = shape(state), size = Math.abs(spin);
+  const turned = +Math.abs(angle).toFixed(1), way = spin > 0 ? 'anticlockwise' : 'clockwise', aligned = axis % 90 === 0;
+  const kind = size > 0.9995 ? 'circle' : size < 0.001 ? 'line' : 'oval';
+  const verdict = kind === 'circle' ? `The light comes out circular: its direction spins round ${way}.`
+    : kind === 'oval' ? `The light comes out tracing an oval, going round ${way}.`
+    : turned === 0 ? 'The light comes out just as it went in.'
+    : `The light comes out turned by ${turned}°${turned === 90 ? '' : angle > 0 ? ' clockwise' : ' anticlockwise'}.`;
+  let why = aligned ? `The light vibrates exactly along the plate’s ${axis ? 'slow' : 'fast'} direction. There is only one part, so nothing gets out of step.`
+    : delay % 1 === 0 ? 'The two parts come out in step, so they add up to the light that went in.'
+    : delay === 0.5 ? 'Half a wave late, the slow part points the opposite way. That swings the light across to the other side of the fast direction, so it turns by twice as much as the plate.'
+    : kind === 'circle' ? 'The two parts are equal, and one peaks just as the other passes through zero. Together they go round instead of back and forth.'
+    : `The slow part comes out late by ${waves(delay)}, so the two parts no longer peak together and the light goes round instead of back and forth.`;
+  if (last !== null) why += ` The polariser passes ${percent(passed(state))} of it${kind === 'circle' ? ', and would do the same at any angle' : ''}.`;
+  return [verdict, why];
+}
+
+// ---------- Pictures ----------
+function crystal(ctx, x, y, r) {
+  const { fast, slow } = split(state), ends = d => { const [u, v] = lift(d).map(c => c * r * 0.93); return [[x - u, y - v], [x + u, y + v]]; };
+  disc(ctx, x + 7, y, r); ctx.fillStyle = ink.surface; ctx.fill(); ctx.fillStyle = ink.sheet; ctx.fill(); ctx.strokeStyle = ink.field; ctx.lineWidth = 1; ctx.stroke();
+  disc(ctx, x, y, r); ctx.fillStyle = ink.surface; ctx.globalAlpha = 0.6; ctx.fill(); ctx.globalAlpha = 1; ctx.fillStyle = ink.sheet; ctx.fill(); ctx.strokeStyle = ink.heading; ctx.lineWidth = 1.5; ctx.stroke();
+  arrow(ctx, ...ends(slow), ink.slow, 2); arrow(ctx, ...ends(fast), ink.fast, 2.5);
+}
+function drawScene() {
+  const { ctx, w, h } = prepare($('scene')), y = h * 0.45, r = Math.min(h * 0.31, w * 0.14), narrow = w < 560;
+  const begin = 0.03 * w, plate = 0.35 * w, end = 0.92 * w, last = state.last === null ? null : 0.68 * w;
+  const size = r * 0.8, wavelength = Math.max(44, w * 0.075), field = output(state), label = { size: narrow ? 11 : 13 };
+  wave(ctx, begin, plate, y, size, wavelength, time, p => [0, Math.cos(p)], ink.text);
+  crystal(ctx, plate, y, r);
+  wave(ctx, plate + 7, last ?? end, y, size, wavelength, time, field, ink.text);
+  if (last !== null) {
+    const [dx, dy] = direction(state.last);
+    polariser(ctx, last, y, r, state.last);
+    wave(ctx, last, end, y, size, wavelength, time, p => { const [u, v] = field(p), s = u * dx + v * dy; return [s * dx, s * dy]; }, ink.text);
+  }
+  screen(ctx, end, y, r, passed(state));
+  const below = y + r + (narrow ? 24 : 28), gap = narrow ? 14 : 17, bold = { ...label, bold: true, colour: ink.text };
+  text(ctx, narrow ? 'Light in' : 'Upright polarised light', (begin + plate) / 2 - r * 0.2, below, label);
+  text(ctx, 'Waveplate', plate, below, label); text(ctx, `${state.axis}°`, plate, below + gap, bold);
+  if (last !== null) { text(ctx, 'Polariser', last, below, label); text(ctx, `${state.last}°`, last, below + gap, bold); }
+  text(ctx, 'Screen', end, below, label); text(ctx, percent(passed(state)), end, below + gap, bold);
+}
+
+function drawParts() {
+  const { ctx, w, h } = prepare($('parts')), { a, b } = split(state), x0 = w * 0.3, x1 = w * 0.55;
+  const rows = [h * 0.27, h * 0.73], size = h * 0.17, wavelength = w * 0.2, late = state.delay * TURN;
+  ctx.fillStyle = ink.sheet; ctx.fillRect(x0, 16, x1 - x0, h - 16); text(ctx, 'Inside the plate', (x0 + x1) / 2, 11);
+  const parts = [
+    { name: 'Fast part', y: rows[0], size: a, colour: ink.fast, delay: 0 },
+    { name: 'Slow part', y: rows[1], size: b, colour: ink.slow, delay: late },
+  ];
+  for (const p of parts) {
+    line(ctx, [[0, p.y], [w, p.y]], ink.border);
+    const points = [];
+    for (let x = 0; x <= w; x += 1.5) {
+      const through = Math.min(1, Math.max(0, (x - x0) / (x1 - x0)));
+      points.push([x, p.y - size * p.size * Math.cos(time - TURN * x / wavelength - p.delay * through)]);
+    }
+    line(ctx, points, p.colour, 2);
+    text(ctx, p.size < 0.001 ? `${p.name}: none` : p.name, 2, p.y - size - 6, { align: 'left', bold: true, colour: ink.text });
+  }
+  if (a < 0.05 || b < 0.05 || state.delay === 0) return;
+  // Follow one peak of the fast part, and the same peak of the slow part behind it.
+  const room = x1 + state.delay * wavelength + 4;
+  let peak = time / TURN * wavelength; peak = room + ((peak - room) % wavelength + wavelength) % wavelength;
+  const behind = peak - state.delay * wavelength, mid = h / 2;
+  if (peak > w - 2) return;
+  ctx.setLineDash([3, 3]);
+  line(ctx, [[peak, rows[0] - size * a], [peak, mid + 6]], ink.fast, 1.5); line(ctx, [[behind, mid - 6], [behind, rows[1] - size * b]], ink.slow, 1.5);
+  ctx.setLineDash([]);
+  if (peak - behind > 14) arrow(ctx, [peak, mid], [behind, mid], ink.text, 1.5, false);
+}
+
+function drawHeadOn(id, field, plate) {
+  const { ctx, w, h } = prepare($(id)), cx = w / 2, cy = h / 2, r = Math.max(0, Math.min(w, h) / 2 - 16), at = ([x, y], k = 1) => [cx + x * r * k, cy - y * r * k];
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TURN); ctx.strokeStyle = ink.border; ctx.lineWidth = 1; ctx.stroke();
+  if (plate) {
+    const { fast, slow } = split(state);
+    ctx.setLineDash([5, 4]);
+    for (const [d, colour] of [[fast, ink.fast], [slow, ink.slow]]) line(ctx, [at(d, -1), at(d)], colour, 1.5);
+    ctx.setLineDash([]);
+    text(ctx, 'Fast', cx + fast[0] * (r + 9), cy - fast[1] * (r + 9) + 4, { colour: ink.text }); text(ctx, 'Slow', cx + slow[0] * (r + 9), cy - slow[1] * (r + 9) + 4, { colour: ink.text });
+  }
+  line(ctx, Array.from({ length: 73 }, (_, i) => at(field(i * 5 * RAD), 0.88)), ink.text, 1.5, 0.45);
+  const tip = at(field(time), 0.88);
+  line(ctx, [[cx, cy], tip], ink.text, 3);
+  ctx.beginPath(); ctx.arc(...tip, 5, 0, TURN); ctx.fillStyle = ink.text; ctx.fill();
+}
+function drawMoving() {
+  drawScene(); drawParts();
+  drawHeadOn('in', p => [0, Math.cos(p)], false);
+  drawHeadOn('out', output(state), true);
+}
+
+function refresh() {
+  const { delay, axis, last } = state, [verdict, why] = explain();
+  $('axis').value = axis; $('axis-text').textContent = `${axis}°`;
+  $('delay').value = delay; $('delay-text').textContent = waves(delay);
+  $('has-last').checked = last !== null; $('last-label').hidden = last === null;
+  if (last !== null) { $('last').value = keptLast = last; $('last-text').textContent = `${last}°`; }
+  if ($('verdict').textContent !== verdict) $('verdict').textContent = verdict;
+  if ($('why').textContent !== why) $('why').textContent = why;
+  $('scene').setAttribute('aria-label', `Upright light passing a waveplate turned to ${axis}°${last === null ? '' : ` and a polariser at ${last}°`}. ${percent(passed(state))} of it reaches the screen.`);
+  $('parts').setAttribute('aria-label', `Fast and slow waves through the plate. Delay of the slow wave: ${waves(delay)}.`);
+  $('in').setAttribute('aria-label', 'A straight upright line.');
+  $('out').setAttribute('aria-label', verdict);
+  markPreset(PRESETS, p => p.delay === delay && p.axis === axis && p.last === last);
+  drawMoving();
+}
+const set = change => { state = { ...state, ...change }; refresh(); };
+
+presets(PRESETS, p => set({ delay: p.delay, axis: p.axis, last: p.last }));
+$('axis').oninput = e => set({ axis: +e.target.value });
+$('delay').oninput = e => set({ delay: +e.target.value });
+$('last').oninput = e => set({ last: +e.target.value });
+$('has-last').onchange = e => set({ last: e.target.checked ? keptLast : null });
+start();
+</script>
+</body>
+</html>
