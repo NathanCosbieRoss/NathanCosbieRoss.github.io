@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolt circle calculator</title>
+<meta name="description" content="Get the X and Y position of every hole on a pitch circle, with a drawing and a table to copy.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  h3 { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-size: 15px; fill: var(--text); paint-order: stroke; stroke: var(--surface); stroke-width: 4; }
+  button { height: auto; min-height: 40px; padding: 6px 16px; }
+  button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .formulas { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 8px 20px; }
+  .formulas dt { font-size: 14px; }
+  .formulas dd { font-size: 16px; font-weight: 400; color: var(--text); }
+  .shape { fill: var(--heading); fill-opacity: .16; stroke: var(--heading); stroke-width: 3; stroke-linejoin: round; }
+  .guide { fill: none; stroke: var(--muted); stroke-dasharray: 4 4; }
+  .dim { fill: none; stroke: var(--muted); }
+  .hole { fill: var(--surface); stroke: var(--heading); stroke-width: 2; }
+  .hole.first { fill: var(--accent); }
+  .table-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 16px 0 8px; }
+  .table-head h3 { margin: 0; }
+  .scroll { max-height: 480px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 14px; text-align: right; border-top: 1px solid var(--border); }
+  thead th { position: sticky; top: 0; background: var(--surface-2); border-top: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+  tbody th { font-weight: 600; }
+  th:first-child { text-align: left; }
+  #copied { font-size: 13px; color: var(--muted); }
+  @media (max-width: 560px) {
+    svg text { font-size: 20px; }
+    .results { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+    .formulas { grid-template-columns: 1fr; gap: 0; }
+    .formulas dd { margin-bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Mathematics</a>
+  </nav>
+  <h1>Bolt circle calculator</h1>
+  <p>Get the X and Y position of every hole on a pitch circle, with a drawing and a table to copy</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>Holes</h2>
+      <div class="grid">
+        <label><span data-length="Pitch circle diameter"></span><input id="pitch" type="number" step="any" min="0" value="100"></label>
+        <label>Number of holes<input id="count" type="number" step="1" min="1" max="360" value="6"></label>
+        <label><span data-length="Hole diameter, optional"></span><input id="hole" type="number" step="any" min="0" value="10"></label>
+        <label>Spacing<select id="spacing">
+          <option value="full">Even, full circle</option><option value="part">Set the angle</option>
+        </select></label>
+        <label id="step-field" hidden>Angle between holes (degrees)<input id="step" type="number" step="any" min="0" value="30"></label>
+      </div>
+      <h3>Position</h3>
+      <div class="grid">
+        <label>Angle of hole 1 (degrees)<input id="start" type="number" step="any" value="0"></label>
+        <label>Holes are numbered<select id="direction">
+          <option value="1">Anticlockwise</option><option value="-1">Clockwise</option>
+        </select></label>
+        <label><span data-length="Centre X"></span><input id="centre-x" type="number" step="any" value="0"></label>
+        <label><span data-length="Centre Y"></span><input id="centre-y" type="number" step="any" value="0"></label>
+        <label>Unit of length<select id="unit">
+          <option>mm</option><option>cm</option><option>m</option><option value="in">inches</option><option value="ft">feet</option>
+        </select></label>
+        <label>Decimal places<select id="places">
+          <option>2</option><option selected>3</option><option>4</option><option>5</option>
+        </select></label>
+      </div>
+      <p class="hint">Angles are measured anticlockwise from the X axis, so 0° is at 3 o’clock and 90° is at 12 o’clock. X runs to the right and Y runs up. Changing the unit relabels your numbers but doesn’t convert them.</p>
+    </section>
+  </form>
+
+  <section>
+    <h2>Results</h2>
+    <p id="message" class="message" role="status" hidden></p>
+    <svg id="diagram" viewBox="0 0 640 400" role="img" aria-label="Pitch circle with the numbered holes drawn to scale"></svg>
+    <h3>Spacing</h3>
+    <dl class="results" id="spacing-results"></dl>
+    <div class="table-head">
+      <h3 id="table-title">Hole positions</h3>
+      <span><span id="copied" role="status"></span> <button type="button" id="copy">Copy the table</button></span>
+    </div>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="table-title">
+      <table>
+        <thead><tr><th scope="col">Hole</th><th scope="col">Angle</th><th scope="col" id="x-head"></th><th scope="col" id="y-head"></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Formulas</h2>
+    <dl class="formulas">
+      <dt>Angle between holes</dt><dd><i>φ</i> = 360°/<i>n</i> for <i>n</i> holes evenly round the circle</dd>
+      <dt>Angle of hole <i>k</i></dt><dd><i>θ</i> = <i>θ</i>₁ ± (<i>k</i> − 1)<i>φ</i></dd>
+      <dt>X position</dt><dd><i>x</i> = <i>x</i>₀ + (<i>D</i>/2) cos <i>θ</i></dd>
+      <dt>Y position</dt><dd><i>y</i> = <i>y</i>₀ + (<i>D</i>/2) sin <i>θ</i></dd>
+      <dt>Between hole centres</dt><dd><i>D</i> sin(<i>φ</i>/2)</dd>
+    </dl>
+    <p class="hint"><i>D</i> is the pitch circle diameter, <i>x</i>₀ and <i>y</i>₀ are the centre of the circle, and <i>θ</i>₁ is the angle of hole 1. The sign is plus for anticlockwise and minus for clockwise.</p>
+  </section>
+
+  <footer>
+    The pitch circle, also called the bolt circle, passes through the centre of every hole. Distances between neighbouring holes are measured in a straight line, which is handy for checking a drilled part with calipers.
+  </footer>
+</main>
+
+<script>
+const RAD = Math.PI / 180;
+
+function layOut({ pitch, count, step, start, direction, x, y }) {
+  return Array.from({ length: count }, (_, i) => {
+    const angle = (((start + direction * i * step) % 360) + 360) % 360;
+    return { angle, x: x + pitch / 2 * Math.cos(angle * RAD), y: y + pitch / 2 * Math.sin(angle * RAD) };
+  });
+}
+
+// Distance between the closest pair of hole centres. On a part circle this can be the first and last holes.
+function closest({ pitch, count, step }) {
+  const ends = 360 - (count - 1) * step;
+  return pitch * Math.sin(Math.min(step, ends, 180) / 2 * RAD);
+}
+
+const $ = id => document.getElementById(id);
+const format = (number, digits = 6) => new Intl.NumberFormat('en-GB', { maximumSignificantDigits: digits }).format(number);
+// Fixed decimals without thousands separators, so the numbers can be pasted into other software.
+function fixed(value, places) {
+  const text = value.toFixed(places);
+  return Number(text) === 0 ? (0).toFixed(places) : text;
+}
+
+function box(name, value, unit) {
+  const div = document.createElement('div'), term = document.createElement('dt'), detail = document.createElement('dd');
+  term.textContent = name;
+  detail.textContent = value === undefined ? '–' : format(value) + (unit === '°' ? '°' : '');
+  if (value !== undefined && unit !== '°') {
+    const small = document.createElement('small');
+    small.textContent = ' ' + unit;
+    detail.append(small);
+  }
+  div.append(term, detail);
+  return div;
+}
+
+function read() {
+  const number = id => $(id).valueAsNumber;
+  const layout = {
+    pitch: number('pitch'), count: number('count'), start: number('start'), direction: Number($('direction').value),
+    x: number('centre-x'), y: number('centre-y'), hole: 0,
+  };
+  if (!(layout.pitch > 0)) return { problem: 'Enter the pitch circle diameter as a number above zero.' };
+  if (!Number.isInteger(layout.count) || layout.count < 1 || layout.count > 360) return { problem: 'Enter the number of holes as a whole number from 1 to 360.' };
+  if ($('hole').value !== '' || $('hole').validity.badInput) {
+    layout.hole = number('hole');
+    if (!(layout.hole >= 0)) return { problem: 'Enter the hole diameter as a number above zero, or leave it empty.' };
+  }
+  if ($('spacing').value === 'full') layout.step = 360 / layout.count;
+  else {
+    layout.step = number('step');
+    if (!(layout.step > 0)) return { problem: 'Enter the angle between holes as a number above zero.' };
+    if ((layout.count - 1) * layout.step >= 360 - 1e-9) {
+      return { problem: `${layout.count} holes at ${format(layout.step)}° go all the way round and land on each other. The angle has to be less than ${format(360 / (layout.count - 1))}°.` };
+    }
+  }
+  if (Number.isNaN(layout.start)) return { problem: 'Enter the angle of hole 1 as a number.' };
+  if (Number.isNaN(layout.x) || Number.isNaN(layout.y)) return { problem: 'Enter the centre X and Y as numbers. Use 0 for both if the circle is centred on the origin.' };
+  return { layout };
+}
+
+function draw(layout, holes) {
+  $('diagram').innerHTML = '';
+  if (!layout) return;
+  const cx = 320, cy = 200;
+  const scale = 150 / Math.max(layout.pitch / 2 + layout.hole / 2, layout.pitch / 2);
+  const R = scale * layout.pitch / 2, r = layout.hole ? Math.max(scale * layout.hole / 2, 1.5) : 4;
+  const drawn = holes.map(hole => [cx + R * Math.cos(hole.angle * RAD), cy - R * Math.sin(hole.angle * RAD)]);
+  // Numbers go outside the holes, and are thinned out when there are too many to read.
+  const every = [1, 2, 5, 10, 20, 30, 45, 90].find(n => R * Math.min(layout.step * n, 180) * RAD >= 30) ?? 90;
+  const labels = holes.map((hole, i) => {
+    if (i % every || (i && every > 1 && holes.length - i < every && layout.count * layout.step > 359)) return '';
+    const reach = R + r + 18;
+    return `<text x="${cx + reach * Math.cos(hole.angle * RAD)}" y="${cy - reach * Math.sin(hole.angle * RAD) + 5}" text-anchor="middle">${i + 1}</text>`;
+  }).join('');
+  const reach = R * 0.55;
+  $('diagram').innerHTML = `<circle class="guide" cx="${cx}" cy="${cy}" r="${R}"/>
+    <path class="dim" d="M${cx},${cy} H${cx + reach} m-8,-5 l8,5 l-8,5 M${cx},${cy} V${cy - reach} m-5,8 l5,-8 l5,8"/>
+    <text x="${cx + reach + 8}" y="${cy + 5}">X</text><text x="${cx}" y="${cy - reach - 8}" text-anchor="middle">Y</text>`
+    + drawn.map(([x, y], i) => `<circle class="hole${i ? '' : ' first'}" cx="${x}" cy="${y}" r="${r}"/>`).join('') + labels
+    + `<text x="${cx}" y="${cy + 30}" text-anchor="middle">⌀ ${format(layout.pitch)} ${$('unit').value}</text>`;
+}
+
+let table = '';
+function update() {
+  const unit = $('unit').value, places = Number($('places').value);
+  for (const label of document.querySelectorAll('[data-length]')) {
+    label.textContent = `${label.dataset.length} (${unit})`;
+  }
+  $('x-head').textContent = `X (${unit})`;
+  $('y-head').textContent = `Y (${unit})`;
+  $('step-field').hidden = $('spacing').value === 'full';
+  $('copied').textContent = '';
+
+  const { layout, problem } = read();
+  const holes = layout ? layOut(layout) : [];
+  let message = problem ?? '';
+  const several = layout?.count > 1;
+  const near = several ? closest(layout) : undefined;
+  if (several && layout.hole > near * (1 + 1e-9)) message = `The holes overlap. At this spacing they have to be smaller than ${format(near)} ${unit}.`;
+  else if (several && layout.hole && layout.hole > near * (1 - 1e-9)) message = 'The holes touch each other.';
+  $('message').textContent = message;
+  $('message').hidden = !message;
+
+  draw(layout, holes);
+  const neighbour = several ? layout.pitch * Math.sin(layout.step / 2 * RAD) : undefined;
+  const boxes = [
+    box('Angle between holes', several ? layout.step : undefined, '°'),
+    box('Between hole centres', neighbour, unit),
+  ];
+  if (layout?.hole) {
+    boxes.push(box('Smallest gap between hole edges', several ? Math.max(0, near - layout.hole) : undefined, unit),
+      box('Circle round the outside of the holes', layout.pitch + layout.hole, unit),
+      box('Circle inside the holes', layout.hole < layout.pitch ? layout.pitch - layout.hole : undefined, unit));
+  }
+  $('spacing-results').replaceChildren(...boxes);
+
+  const lines = holes.map((hole, i) => [i + 1, fixed(hole.angle, 3), fixed(hole.x, places), fixed(hole.y, places)]);
+  table = [['Hole', 'Angle (degrees)', `X (${unit})`, `Y (${unit})`], ...lines].map(line => line.join('\t')).join('\n');
+  $('copy').disabled = !holes.length;
+  $('rows').replaceChildren(...lines.map(line => {
+    const row = document.createElement('tr');
+    row.append(...line.map((value, i) => {
+      const cell = document.createElement(i ? 'td' : 'th');
+      if (!i) cell.scope = 'row';
+      cell.textContent = i === 1 ? value.replace(/\.?0+$/, '') + '°' : String(value).replace('-', '−');
+      return cell;
+    }));
+    return row;
+  }));
+}
+
+$('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(table);
+    $('copied').textContent = 'Copied. It pastes into a spreadsheet as columns.';
+  } catch {
+    $('copied').textContent = 'Your browser blocked the copy. Select the table and copy it instead.';
+  }
+});
+$('form').addEventListener('input', update);
+$('form').addEventListener('submit', event => event.preventDefault());
+update();
+</script>
+</body>
+</html>

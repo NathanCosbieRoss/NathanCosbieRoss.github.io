@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UK income tax calculator</title>
+<meta name="description" content="Enter your pay to see your income tax, National Insurance and take-home pay for the 2026 to 2027 tax year.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  .results .main { grid-column: 1 / -1; }
+  .main dd { font-size: 30px; }
+  .check { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 15px; color: var(--text); }
+  .check input { width: 20px; height: 20px; margin: 0; flex: none; }
+  .grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .scroll + h2 { margin-top: 24px; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+  tbody th { font-weight: 400; }
+  thead th { font-size: 13px; color: var(--muted); }
+  tr.total th, tr.total td { font-weight: 600; border-bottom: 0; }
+  .date { border-left: 4px solid var(--accent); }
+  .date a { color: var(--heading); }
+  .date p + p { margin-top: 8px; }
+  @media (min-width: 700px) { .grid { grid-template-columns: 1fr 1fr 1.6fr; } }
+  @media (max-width: 560px) { section { padding: 16px; } th, td, thead th { padding: 8px 0 8px 8px; font-size: 13px; } thead th { white-space: normal; } }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Tools</a>
+  </nav>
+  <h1>UK income tax calculator</h1>
+  <p>Enter your pay to see your income tax, National Insurance and take-home pay for the 2026 to 2027 tax year</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>Your pay</h2>
+      <div class="grid">
+        <label>Pay before tax (£)<input id="pay" inputmode="decimal" autocomplete="off" value="35,000"></label>
+        <label>Paid per<select id="period">
+          <option value="1">year</option><option value="12">month</option><option value="52">week</option>
+        </select></label>
+        <label>Where you live<select id="region">
+          <option value="ruk">England, Wales or Northern Ireland</option><option value="scot">Scotland</option>
+        </select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="ni" checked>Include employee National Insurance</label>
+    </section>
+  </form>
+
+  <section>
+    <h2>Results</h2>
+    <p id="message" class="message" role="status" hidden></p>
+    <dl class="results" id="results"></dl>
+  </section>
+
+  <section>
+    <h2>Breakdown</h2>
+    <div class="scroll"><table>
+      <thead><tr><td></td><th scope="col">Year</th><th scope="col">Month</th><th scope="col">Week</th></tr></thead>
+      <tbody id="summary"></tbody>
+    </table></div>
+    <h2>How the income tax adds up</h2>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Band</th><th scope="col">Rate</th><th scope="col">Income in band</th><th scope="col">Tax</th></tr></thead>
+      <tbody id="bands"></tbody>
+    </table></div>
+    <p class="hint" id="taper" hidden></p>
+  </section>
+
+  <section class="date">
+    <h2>Date of these figures</h2>
+    <p id="old" class="message" hidden>That tax year has ended, so these rates may be out of date. Check GOV.UK for the current ones.</p>
+    <p>Rates are for the <strong>2026 to 2027 tax year</strong> (6 April 2026 to 5 April 2027), checked on <strong>25 December 2026</strong>.</p>
+    <p>Sources: <a href="https://www.gov.uk/income-tax-rates">Income Tax rates</a> and <a href="https://www.gov.uk/guidance/rates-and-thresholds-for-employers-2026-to-2027">rates and thresholds for employers</a> on GOV.UK.</p>
+  </section>
+
+  <footer>
+    An estimate for one job with the standard Personal Allowance. It leaves out pension contributions, student loans, savings and dividend income, benefits, Marriage Allowance and Blind Person’s Allowance. It also assumes you’re under State Pension age and paid evenly through the year. Your payslip can differ slightly because of rounding and your tax code.
+  </footer>
+</main>
+
+<script>
+// 2026 to 2027 rates. Band limits are taxable income, after the Personal Allowance.
+const ALLOWANCE = 12570, TAPER_FROM = 100000;
+const BANDS = {
+  ruk: [['Basic', 20, 37700], ['Higher', 40, 125140], ['Additional', 45, Infinity]],
+  scot: [['Starter', 19, 3967], ['Basic', 20, 16956], ['Intermediate', 21, 31092], ['Higher', 42, 62430], ['Advanced', 45, 125140], ['Top', 48, Infinity]],
+};
+const NI = { from: 12570, upper: 50270, main: 8, above: 2 };
+const YEAR_ENDS = new Date(2027, 3, 6);
+
+function calculate(income, region, withNI) {
+  // The allowance falls by £1 for every whole £2 above £100,000.
+  const allowance = Math.max(0, ALLOWANCE - Math.floor(Math.max(0, income - TAPER_FROM) / 2));
+  const taxable = Math.max(0, income - allowance);
+  let from = 0;
+  const bands = BANDS[region].map(([name, rate, to]) => {
+    const amount = Math.max(0, Math.min(taxable, to) - from);
+    from = to;
+    return { name, rate, amount, tax: amount * rate / 100 };
+  });
+  const tax = bands.reduce((sum, band) => sum + band.tax, 0);
+  const ni = !withNI ? 0 : Math.max(0, Math.min(income, NI.upper) - NI.from) * NI.main / 100 + Math.max(0, income - NI.upper) * NI.above / 100;
+  return { income, allowance, taxFree: Math.min(income, allowance), bands, tax, ni, net: income - tax - ni };
+}
+
+const $ = id => document.getElementById(id);
+const money = value => value.toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const percent = value => value.toLocaleString('en-GB', { maximumFractionDigits: 1 }) + '%';
+
+function row(name, cells, total) {
+  const tr = document.createElement('tr'), th = document.createElement('th');
+  if (total) tr.className = 'total';
+  th.scope = 'row';
+  th.textContent = name;
+  tr.append(th, ...cells.map(text => { const td = document.createElement('td'); td.textContent = text; return td; }));
+  return tr;
+}
+function box(name, value, main) {
+  const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+  if (main) div.className = 'main';
+  dt.textContent = name;
+  dd.textContent = value;
+  div.append(dt, dd);
+  return div;
+}
+
+function update() {
+  const typed = $('pay').value.replace(/[£,\s]/g, '');
+  const pay = /^(\d+\.?\d*|\.\d+)$/.test(typed) ? Number(typed) : NaN;
+  const valid = pay * 52 <= 1e10, withNI = $('ni').checked;
+  $('message').hidden = valid;
+  $('message').textContent = valid ? '' : 'Enter your pay as a number, such as 35,000.';
+  const r = valid ? calculate(pay * Number($('period').value), $('region').value, withNI) : null;
+  const show = value => r ? money(value) : '–';
+  const after = withNI ? 'Take-home pay' : 'Pay after income tax';
+
+  $('results').replaceChildren(
+    box(`${after} a year`, show(r?.net), true),
+    box('Income tax a year', show(r?.tax)),
+    ...(withNI ? [box('National Insurance a year', show(r?.ni))] : []),
+    box(`${after} a month`, show(r?.net / 12)),
+    box('Share of pay deducted', r ? percent(r.income ? 100 * (r.tax + r.ni) / r.income : 0) : '–'));
+
+  const line = (name, value, total) => row(name, [1, 12, 52].map(n => show(value / n)), total);
+  $('summary').replaceChildren(line('Pay before tax', r?.income), line('Income tax', r?.tax),
+    ...(withNI ? [line('National Insurance', r?.ni)] : []), line(after, r?.net, true));
+
+  $('bands').replaceChildren(...(r ? [row('Personal Allowance', ['0%', money(r.taxFree), money(0)]),
+    ...r.bands.map(b => row(b.name, [b.rate + '%', money(b.amount), money(b.tax)])),
+    row('Total', ['', money(r.income), money(r.tax)], true)] : []));
+  $('taper').hidden = !r || r.allowance === ALLOWANCE;
+  $('taper').textContent = r ? `Your Personal Allowance is ${r.allowance ? 'reduced to ' + money(r.allowance) : 'zero'} because it falls by £1 for every £2 you earn above £100,000.` : '';
+}
+
+$('form').addEventListener('input', update);
+$('form').addEventListener('submit', event => event.preventDefault());
+$('old').hidden = new Date() < YEAR_ENDS;
+update();
+</script>
+</body>
+</html>

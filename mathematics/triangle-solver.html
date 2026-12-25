@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triangle solver</title>
+<meta name="description" content="Enter any three sides or angles of a triangle, with at least one side, and get all the rest.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  h3 { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-size: 15px; fill: var(--text); paint-order: stroke; stroke: var(--surface); stroke-width: 4; }
+  button { height: auto; min-height: 40px; padding: 6px 16px; }
+  button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .formulas { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 8px 20px; }
+  .formulas dt { font-size: 14px; }
+  .formulas dd { font-size: 16px; font-weight: 400; color: var(--text); }
+  .shape { fill: var(--heading); fill-opacity: .16; stroke: var(--heading); stroke-width: 3; stroke-linejoin: round; }
+  .guide { fill: none; stroke: var(--muted); stroke-dasharray: 4 4; }
+  .dim { fill: none; stroke: var(--muted); }
+  #choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: end; gap: 14px 16px; margin-top: 14px; }
+  .actions label { width: 180px; }
+  #fields { grid-template-columns: repeat(3, 1fr); }
+  #kind { margin: 4px 0 0; text-align: center; color: var(--muted); }
+  @media (max-width: 560px) {
+    svg text { font-size: 20px; }
+    .results { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+    .formulas { grid-template-columns: 1fr; gap: 0; }
+    .formulas dd { margin-bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Mathematics</a>
+  </nav>
+  <h1>Triangle solver</h1>
+  <p>Enter any three sides or angles of a triangle, with at least one side, and get all the rest</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>What you know</h2>
+      <div class="grid" id="fields"></div>
+      <div class="actions">
+        <label>Unit of length<select id="unit">
+          <option>mm</option><option>cm</option><option>m</option><option value="in">inches</option><option value="ft">feet</option>
+        </select></label>
+        <button type="button" id="clear">Clear the measurements</button>
+      </div>
+      <p class="hint">Fill in exactly three boxes and leave the others empty. Side <i>a</i> is opposite angle <i>A</i>, side <i>b</i> is opposite angle <i>B</i>, and side <i>c</i> is opposite angle <i>C</i>. Changing the unit relabels your numbers but doesn’t convert them.</p>
+    </section>
+  </form>
+
+  <section>
+    <h2>Results</h2>
+    <p id="message" class="message" role="status" hidden></p>
+    <div id="choice" hidden>
+      <p id="choice-text">Two triangles fit these measurements. Choose the one you want:</p>
+      <div id="choices" role="group" aria-labelledby="choice-text"></div>
+    </div>
+    <svg id="diagram" viewBox="0 0 640 380" role="img" aria-label="Triangle drawn to scale with its sides and angles marked"></svg>
+    <p id="kind"></p>
+    <h3>Sides and angles</h3>
+    <dl class="results" id="main-results"></dl>
+    <h3>Whole triangle</h3>
+    <dl class="results" id="whole-results"></dl>
+    <h3>Heights</h3>
+    <dl class="results" id="height-results"></dl>
+  </section>
+
+  <section>
+    <h2>Formulas</h2>
+    <dl class="formulas">
+      <dt>Angles</dt><dd><i>A</i> + <i>B</i> + <i>C</i> = 180°</dd>
+      <dt>Sine rule</dt><dd><i>a</i>/sin <i>A</i> = <i>b</i>/sin <i>B</i> = <i>c</i>/sin <i>C</i></dd>
+      <dt>Cosine rule</dt><dd><i>a</i>² = <i>b</i>² + <i>c</i>² − 2<i>bc</i> cos <i>A</i></dd>
+      <dt>Area</dt><dd>½<i>bc</i> sin <i>A</i></dd>
+      <dt>Height from side <i>a</i></dt><dd>2 × area/<i>a</i></dd>
+      <dt>Inscribed circle radius</dt><dd>2 × area/perimeter</dd>
+      <dt>Circumscribed circle radius</dt><dd><i>a</i>/(2 sin <i>A</i>)</dd>
+    </dl>
+    <p class="hint">Two sides and an angle that isn’t between them can fit two different triangles. When that happens, this page lets you choose.</p>
+  </section>
+
+  <footer>
+    The inscribed circle is the largest one that fits inside the triangle. The circumscribed circle passes through all three corners. Each height is measured at right angles from a side to the opposite corner.
+  </footer>
+</main>
+
+<script>
+const RAD = Math.PI / 180;
+const SIDES = ['a', 'b', 'c'], ANGLES = ['A', 'B', 'C'];
+
+// Solves from exactly three known values, with angles in degrees.
+// Returns every triangle that fits, or a sentence saying why none does.
+function solve(known, show = String) {
+  const sides = SIDES.filter(k => k in known), angles = ANGLES.filter(k => k in known);
+  const angleSum = angles.reduce((sum, k) => sum + known[k], 0);
+  if (!sides.length) return { problem: 'Three angles set the shape but not the size. Clear one angle and enter a side.' };
+  if (angleSum >= 180 - 1e-9) return { problem: angles.length > 1 ? 'The angles have to add up to less than 180°.' : 'Each angle has to be less than 180°.' };
+  // Entered values are kept as typed, so rounding never changes them.
+  const finish = found => ({ ...found, ...known });
+
+  if (sides.length === 3) {
+    const { a, b, c } = known;
+    const [long, ...others] = SIDES.slice().sort((x, y) => known[y] - known[x]);
+    const sum = known[others[0]] + known[others[1]];
+    if (known[long] >= sum * (1 - 1e-12)) return { problem: `Side ${long} is too long. It has to be shorter than the other two sides added together, which is ${show(sum)}.` };
+    // The half-angle formula stays accurate for very thin triangles.
+    const s = (a + b + c) / 2, u = (b + c - a) / 2, v = (a + c - b) / 2, w = (a + b - c) / 2;
+    const angle = (own, p, q) => 2 * Math.atan2(Math.sqrt(p * q), Math.sqrt(s * own)) / RAD;
+    return { triangles: [finish({ A: angle(u, v, w), B: angle(v, u, w), C: angle(w, u, v) })] };
+  }
+
+  if (sides.length === 1) {
+    const missing = ANGLES.find(k => !(k in known));
+    const all = { ...known, [missing]: 180 - angleSum };
+    const scale = known[sides[0]] / Math.sin(all[sides[0].toUpperCase()] * RAD);
+    for (const k of SIDES) all[k] = scale * Math.sin(all[k.toUpperCase()] * RAD);
+    return { triangles: [finish(all)] };
+  }
+
+  const P = angles[0], p = P.toLowerCase(), angle = known[P] * RAD;
+  if (!(p in known)) {
+    // The angle is between the two sides.
+    const [q, r] = sides, x = known[q], y = known[r];
+    const Q = Math.atan2(x * Math.sin(angle), y - x * Math.cos(angle)) / RAD;
+    return { triangles: [finish({
+      [p]: Math.hypot(x - y, 2 * Math.sqrt(x * y) * Math.sin(angle / 2)),
+      [q.toUpperCase()]: Q, [r.toUpperCase()]: 180 - known[P] - Q,
+    })] };
+  }
+
+  // The angle is opposite one of the two sides, so there can be no, one or two triangles.
+  const q = sides.find(k => k !== p), r = SIDES.find(k => k !== p && k !== q);
+  const Q = q.toUpperCase(), R = r.toUpperCase();
+  if (known[P] >= 90 && known[p] <= known[q]) return { problem: `Angle ${P} is 90° or more, so side ${p} has to be longer than side ${q}.` };
+  let sine = known[q] * Math.sin(angle) / known[p];
+  if (sine > 1 + 1e-12) return { problem: `Side ${p} is too short to reach. With this angle ${P} and side ${q}, it has to be at least ${show(known[q] * Math.sin(angle))}.` };
+  if (sine > 1 - 1e-12) sine = 1;
+  const first = Math.asin(sine) / RAD;
+  const options = sine === 1 || known[p] >= known[q] ? [first] : [first, 180 - first];
+  return { triangles: options.map(value => {
+    const last = 180 - known[P] - value;
+    return finish({ [Q]: value, [R]: last, [r]: known[p] * Math.sin(last * RAD) / Math.sin(angle) });
+  }) };
+}
+
+function measure({ a, b, c, A, B, C }) {
+  // All three products are equal, and the largest is the least affected by an angle rounding to nothing.
+  const area = Math.max(b * c * Math.sin(A * RAD), a * c * Math.sin(B * RAD), a * b * Math.sin(C * RAD)) / 2;
+  const perimeter = a + b + c;
+  return { area, perimeter, inradius: 2 * area / perimeter, circumradius: a * b * c / (4 * area), ha: 2 * area / a, hb: 2 * area / b, hc: 2 * area / c };
+}
+
+function describe({ a, b, c, A, B, C }) {
+  const same = (x, y) => Math.abs(x - y) < 1e-9 * Math.max(x, y);
+  const pairs = [same(a, b), same(b, c), same(a, c)].filter(Boolean).length;
+  const largest = Math.max(A, B, C);
+  const bySides = pairs === 3 ? 'equilateral' : pairs ? 'isosceles' : 'scalene';
+  if (pairs === 3) return 'Equilateral triangle: all three sides are equal';
+  const byAngle = Math.abs(largest - 90) < 1e-7 ? 'Right-angled' : largest > 90 ? 'Obtuse' : 'Acute';
+  return `${byAngle} ${bySides} triangle: ${pairs ? 'two sides are equal' : 'all three sides are different'}`;
+}
+
+const $ = id => document.getElementById(id);
+const format = (number, digits = 6) => new Intl.NumberFormat('en-GB', { maximumSignificantDigits: digits }).format(number);
+const length = (value, digits) => `${format(value, digits)} ${$('unit').value}`;
+let chosen = 0;
+
+function box(name, value, unit) {
+  const div = document.createElement('div'), term = document.createElement('dt'), detail = document.createElement('dd');
+  term.textContent = name;
+  detail.textContent = value === undefined ? '–' : format(value) + (unit === '°' ? '°' : '');
+  if (value !== undefined && unit !== '°') {
+    const small = document.createElement('small');
+    small.textContent = ' ' + unit;
+    detail.append(small);
+  }
+  div.append(term, detail);
+  return div;
+}
+
+function draw(t) {
+  $('diagram').innerHTML = '';
+  if (!t) return;
+  // Side c lies along the bottom, with A on the left and C at the top.
+  const apexX = t.b * Math.cos(t.A * RAD), apexY = t.b * Math.sin(t.A * RAD);
+  const left = Math.min(0, apexX), right = Math.max(t.c, apexX);
+  const scale = Math.min(370 / (right - left), 250 / apexY);
+  const x0 = 320 - scale * (left + right) / 2, y0 = 190 + scale * apexY / 2;
+  const A = [x0, y0], B = [x0 + scale * t.c, y0], C = [x0 + scale * apexX, y0 - scale * apexY];
+  const text = (x, y, words, anchor) => `<text x="${x}" y="${y}" text-anchor="${anchor}">${words}</text>`;
+  const sideLabel = (name, from, to, away) => {
+    const x = (from[0] + to[0]) / 2, y = (from[1] + to[1]) / 2;
+    const run = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+    // Step out from the side at right angles, away from the opposite corner.
+    let nx = (to[1] - from[1]) / run, ny = (from[0] - to[0]) / run;
+    if (nx * (away[0] - x) + ny * (away[1] - y) > 0) { nx = -nx; ny = -ny; }
+    const anchor = nx > 0.35 ? 'start' : nx < -0.35 ? 'end' : 'middle';
+    return text(x + nx * 14, y + ny * 14 + 5, `${name} = ${length(t[name], 5)}`, anchor);
+  };
+  // In a nearly flat triangle the corner label moves further out, clear of the side labels.
+  const clear = name => t[name] > 165 ? 22 : 0;
+  const corner = name => `${name} = ${format(t[name], 5)}°`;
+  $('diagram').innerHTML = `<path class="shape" d="M${A} L${B} L${C} Z"/>`
+    + sideLabel('a', B, C, A) + sideLabel('b', A, C, B)
+    + text((A[0] + B[0]) / 2, y0 + (B[0] - A[0] > 150 ? 24 : 46), `c = ${length(t.c, 5)}`, 'middle')
+    + text(A[0] - 6, y0 + 22 + clear('A'), corner('A'), 'end') + text(B[0] + 6, y0 + 22 + clear('B'), corner('B'), 'start')
+    + text(C[0], C[1] - 14 - clear('C'), corner('C'), 'middle');
+}
+
+function read() {
+  const known = {};
+  for (const key of [...SIDES, ...ANGLES]) {
+    const input = $(key);
+    if (input.value === '' && !input.validity.badInput) continue;
+    const name = SIDES.includes(key) ? `side ${key}` : `angle ${key}`;
+    if (!(input.valueAsNumber > 0)) return { problem: `Enter ${name} as a number above zero, or leave it empty.` };
+    known[key] = input.valueAsNumber;
+  }
+  const count = Object.keys(known).length;
+  if (count < 3) return { problem: `Enter ${['three measurements', 'two more measurements', 'one more measurement'][count]}.` };
+  if (count > 3) return { problem: `Clear ${count === 4 ? 'one box' : `${count - 3} boxes`}, so that three measurements are left.` };
+  return { known };
+}
+
+function update() {
+  const unit = $('unit').value;
+  for (const key of SIDES) $(`${key}-label`).textContent = `Side ${key} (${unit})`;
+  const input = read();
+  const { triangles = [], problem = '' } = input.problem ? input : solve(input.known, length);
+  $('message').textContent = problem;
+  $('message').hidden = !problem;
+
+  if (chosen >= triangles.length) chosen = 0;
+  $('choice').hidden = triangles.length < 2;
+  const differing = SIDES.find(key => input.known && !(key in input.known));
+  $('choices').replaceChildren(...(triangles.length < 2 ? [] : triangles).map((triangle, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `Side ${differing} = ${length(triangle[differing])}, angle ${differing.toUpperCase()} = ${format(triangle[differing.toUpperCase()])}°`;
+    button.setAttribute('aria-pressed', i === chosen);
+    button.addEventListener('click', () => { chosen = i; update(); $('choices').children[i].focus(); });
+    return button;
+  }));
+
+  const t = triangles[chosen], m = t ? measure(t) : {};
+  draw(t);
+  $('kind').textContent = t ? describe(t) : '';
+  $('main-results').replaceChildren(
+    ...SIDES.map(key => box(`Side ${key}`, t?.[key], unit)), ...ANGLES.map(key => box(`Angle ${key}`, t?.[key], '°')));
+  $('whole-results').replaceChildren(box('Area', m.area, unit + '²'), box('Perimeter', m.perimeter, unit),
+    box('Inscribed circle radius', m.inradius, unit), box('Circumscribed circle radius', m.circumradius, unit));
+  $('height-results').replaceChildren(...SIDES.map(key => box(`Height from side ${key}`, m['h' + key], unit)));
+}
+
+const START = { b: 6, c: 9, A: 50 };
+for (const key of [...SIDES, ...ANGLES]) {
+  const label = document.createElement('label'), name = document.createElement('span'), input = document.createElement('input');
+  name.id = `${key}-label`;
+  name.textContent = `Angle ${key} (degrees)`;
+  Object.assign(input, { id: key, type: 'number', step: 'any', min: 0, value: START[key] ?? '' });
+  label.append(name, input);
+  $('fields').append(label);
+}
+$('form').addEventListener('input', () => { chosen = 0; update(); });
+$('form').addEventListener('submit', event => event.preventDefault());
+$('clear').addEventListener('click', () => {
+  for (const key of [...SIDES, ...ANGLES]) $(key).value = '';
+  chosen = 0;
+  update();
+  $('a').focus();
+});
+update();
+</script>
+</body>
+</html>

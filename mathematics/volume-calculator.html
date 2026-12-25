@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volume and surface area calculator</title>
+<meta name="description" content="Get the volume, surface area and weight of a cylinder, tube, cone, sphere or spherical cap.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  h3 { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-size: 15px; fill: var(--text); paint-order: stroke; stroke: var(--surface); stroke-width: 4; }
+  button { height: auto; min-height: 40px; padding: 6px 16px; }
+  button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .formulas { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 8px 20px; }
+  .formulas dt { font-size: 14px; }
+  .formulas dd { font-size: 16px; font-weight: 400; color: var(--text); }
+  .shape { fill: var(--heading); fill-opacity: .16; stroke: var(--heading); stroke-width: 3; stroke-linejoin: round; }
+  .guide { fill: none; stroke: var(--muted); stroke-dasharray: 4 4; }
+  .dim { fill: none; stroke: var(--muted); }
+  .back { fill: none; stroke: var(--heading); stroke-dasharray: 5 5; }
+  #scale-note { text-align: center; }
+  @media (max-width: 560px) {
+    svg text { font-size: 20px; }
+    .results { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+    .formulas { grid-template-columns: 1fr; gap: 0; }
+    .formulas dd { margin-bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Mathematics</a>
+  </nav>
+  <h1>Volume and surface area calculator</h1>
+  <p>Get the volume, surface area and weight of a cylinder, tube, cone, sphere or spherical cap</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>Shape</h2>
+      <div class="grid">
+        <label>Shape<select id="shape"></select></label>
+        <label>Unit of length<select id="unit">
+          <option>mm</option><option>cm</option><option>m</option><option value="in">inches</option><option value="ft">feet</option>
+        </select></label>
+      </div>
+      <div class="grid" id="fields"></div>
+      <h3>Weight</h3>
+      <div class="grid">
+        <label>Material<select id="material"></select></label>
+        <label>Density (g/cm³)<input id="density" type="number" step="any" min="0"></label>
+      </div>
+      <p class="hint" id="shape-hint"></p>
+    </section>
+  </form>
+
+  <section>
+    <h2>Results</h2>
+    <p id="message" class="message" role="status" hidden></p>
+    <svg id="diagram" viewBox="0 0 640 360" role="img" aria-label="Drawing of the shape with its dimensions marked"></svg>
+    <p id="scale-note" class="hint" hidden>The drawing isn’t to scale, because the shape is very long or very flat.</p>
+    <h3>Volume and weight</h3>
+    <dl class="results" id="volume-results"></dl>
+    <h3>Surface area</h3>
+    <dl class="results" id="area-results"></dl>
+    <div id="other"><h3>Other dimensions</h3>
+    <dl class="results" id="other-results"></dl></div>
+  </section>
+
+  <section>
+    <h2>Formulas</h2>
+    <dl class="formulas" id="formulas"></dl>
+  </section>
+
+  <footer>
+    The densities listed are typical values. Alloys and grades vary by a few per cent, so enter the figure from the data sheet if the weight matters.
+  </footer>
+</main>
+
+<script>
+const PI = Math.PI;
+// Typical densities in g/cm³.
+const MATERIALS = {
+  'Mild steel': 7.85, 'Stainless steel (304)': 8, 'Aluminium (6061)': 2.7, 'Brass': 8.5, 'Copper': 8.96, 'Titanium (Ti-6Al-4V)': 4.43,
+  'N-BK7 glass': 2.51, 'Fused silica': 2.2, 'Sapphire': 3.98, 'Acrylic': 1.19, 'Water': 1,
+};
+const CM = { mm: 0.1, cm: 1, m: 100, in: 2.54, ft: 30.48 };
+
+function frustum(D, d, h) {
+  const slant = Math.hypot(h, (D - d) / 2);
+  return { volume: PI * h / 12 * (D * D + D * d + d * d), curved: PI * (D + d) / 2 * slant, slant };
+}
+
+// Each shape lists its fields as [key, name, starting value]. Areas and extras are [name, value, power of length].
+const SHAPES = {
+  cylinder: {
+    name: 'Cylinder', fields: [['d', 'Diameter', 50], ['h', 'Height or length', 80]],
+    work({ d, h }) {
+      return { volume: PI * d * d * h / 4, areas: [['Curved side', PI * d * h], ['Two flat ends', PI * d * d / 2]] };
+    },
+    formulas: [['Volume', 'π<i>d</i>²<i>h</i>/4'], ['Curved side', 'π<i>dh</i>'], ['Each flat end', 'π<i>d</i>²/4']],
+  },
+  tube: {
+    name: 'Tube', fields: [['D', 'Outside diameter', 50], ['d', 'Inside diameter', 40], ['h', 'Length', 80]],
+    check: ({ D, d }) => d >= D ? 'The inside diameter has to be smaller than the outside diameter.' : '',
+    work({ D, d, h }) {
+      const ring = PI / 4 * (D - d) * (D + d);
+      return {
+        volume: ring * h,
+        areas: [['Outside', PI * D * h], ['Inside', PI * d * h], ['Two end faces', 2 * ring]],
+        extras: [['Wall thickness', (D - d) / 2, 1], ['Volume of the bore', PI * d * d * h / 4, 3]],
+      };
+    },
+    formulas: [['Volume', 'π(<i>D</i>² − <i>d</i>²)<i>h</i>/4'], ['Outside', 'π<i>Dh</i>'], ['Inside', 'π<i>dh</i>'], ['Each end face', 'π(<i>D</i>² − <i>d</i>²)/4']],
+  },
+  cone: {
+    name: 'Cone', fields: [['D', 'Base diameter', 60], ['d', 'Top diameter', 0], ['h', 'Height', 80]], mayBeZero: 'd',
+    hint: 'Leave the top diameter at 0 for a cone with a point. Any other value gives a cone with its top cut off.',
+    work({ D, d, h }) {
+      const { volume, curved, slant } = frustum(D, d, h);
+      const areas = [['Curved side', curved], ['Flat base', PI * D * D / 4]];
+      if (d) areas.push(['Flat top', PI * d * d / 4]);
+      return { volume, areas, extras: [['Slant height', slant, 1], ['Full angle of the cone', 2 * Math.atan(Math.abs(D - d) / 2 / h) * 180 / PI, 0]] };
+    },
+    formulas: [['Volume', 'π<i>h</i>(<i>D</i>² + <i>Dd</i> + <i>d</i>²)/12'], ['Slant height', '<i>s</i> = √(<i>h</i>² + (<i>D</i> − <i>d</i>)²/4)'], ['Curved side', 'π<i>s</i>(<i>D</i> + <i>d</i>)/2'], ['Full angle', '2 tan⁻¹(|<i>D</i> − <i>d</i>|/(2<i>h</i>))']],
+  },
+  sphere: {
+    name: 'Sphere', fields: [['d', 'Diameter', 50]],
+    work: ({ d }) => ({ volume: PI * d ** 3 / 6, areas: [['Curved surface', PI * d * d]] }),
+    formulas: [['Volume', 'π<i>d</i>³/6'], ['Surface area', 'π<i>d</i>²']],
+  },
+  cap: {
+    name: 'Spherical cap', fields: [['d', 'Base diameter', 50], ['h', 'Height', 15]],
+    hint: 'A spherical cap is the piece cut off a sphere by a flat plane, such as the domed part of a lens. The height is measured from the middle of the flat base.',
+    work({ d, h }) {
+      const a = d / 2;
+      return {
+        volume: PI * h * (3 * a * a + h * h) / 6,
+        areas: [['Curved surface', PI * (a * a + h * h)], ['Flat base', PI * a * a]],
+        extras: [['Radius of the sphere', a * a / (2 * h) + h / 2, 1]],
+      };
+    },
+    formulas: [['Volume', 'π<i>h</i>(3<i>d</i>²/4 + <i>h</i>²)/6'], ['Curved surface', 'π(<i>d</i>²/4 + <i>h</i>²)'], ['Flat base', 'π<i>d</i>²/4'], ['Radius of the sphere', '<i>d</i>²/(8<i>h</i>) + <i>h</i>/2']],
+  },
+};
+
+const $ = id => document.getElementById(id);
+const format = (number, digits = 6) => new Intl.NumberFormat('en-GB', { maximumSignificantDigits: digits }).format(number);
+const withPower = power => power === 0 ? '°' : $('unit').value + ['', '', '²', '³'][power];
+
+function box(name, value, unit) {
+  const div = document.createElement('div'), term = document.createElement('dt'), detail = document.createElement('dd');
+  term.textContent = name;
+  detail.textContent = value === undefined ? '–' : format(value) + (unit === '°' ? '°' : '');
+  if (value !== undefined && unit !== '°') {
+    const small = document.createElement('small');
+    small.textContent = ' ' + unit;
+    detail.append(small);
+  }
+  div.append(term, detail);
+  return div;
+}
+
+function draw(key, size) {
+  $('diagram').innerHTML = '';
+  $('scale-note').hidden = true;
+  if (!size) return;
+  const cx = 290, label = (name, value) => `${name} = ${format(value, 5)} ${$('unit').value}`;
+  const text = (x, y, words, anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}">${words}</text>`;
+  const across = (y, half, words, above) => `<path class="dim" d="M${cx - half},${y} H${cx + half} M${cx - half},${y - 6} v12 M${cx + half},${y - 6} v12"/>` + text(cx, y + (above ? -10 : 24), words);
+  const upright = (top, bottom, x, words) => `<path class="dim" d="M${x},${top} V${bottom} M${x - 6},${top} h12 M${x - 6},${bottom} h12"/>` + text(x + 14, (top + bottom) / 2 + 5, words, 'start');
+  if (key === 'sphere') {
+    const r = 120, cy = 150;
+    $('diagram').innerHTML = `<circle class="shape" cx="${cx}" cy="${cy}" r="${r}"/>
+      <path class="back" d="M${cx - r},${cy} A${r} 30 0 0 1 ${cx + r},${cy}"/><path class="dim" d="M${cx - r},${cy} A${r} 30 0 0 0 ${cx + r},${cy}"/>`
+      + across(305, r, label('d', size.d));
+    return;
+  }
+  const base = size.D ?? size.d, top = key === 'cylinder' ? size.d : key === 'cone' ? size.d : key === 'tube' ? size.D : 0;
+  const sphere = key === 'cap' ? size.d ** 2 / (8 * size.h) + size.h / 2 : 0;
+  const widest = key === 'cap' && size.h > sphere ? 2 * sphere : Math.max(base, top);
+  // Proportions are limited so that needles and thin discs can still be seen.
+  const ratio = size.h / widest, shown = Math.min(Math.max(ratio, 0.12), 6);
+  $('scale-note').hidden = shown === ratio;
+  const width = Math.min(300, 190 / shown), height = width * shown;
+  const half = value => width / 2 * value / widest;
+  let a = half(base);
+  const b = half(top), low = 60 + (190 + height) / 2, high = low - height;
+  const flat = r => Math.min(r * 0.22, 26);
+  let picture, edge = Math.max(a, b);
+  if (key === 'cap') {
+    // Redrawn from the shown proportions, so the arc always meets the base.
+    const squash = shown / ratio, h = size.h * squash, R = size.d ** 2 / (8 * h) + h / 2;
+    const scale = height / h;
+    const over = h > R;
+    a = size.d / 2 * scale;
+    edge = over ? R * scale : a;
+    picture = `<path class="shape" d="M${cx - a},${low} A${R * scale} ${R * scale} 0 ${over ? 1 : 0} 1 ${cx + a},${low} A${a} ${flat(a)} 0 0 1 ${cx - a},${low} Z"/>
+      <path class="back" d="M${cx - a},${low} A${a} ${flat(a)} 0 0 1 ${cx + a},${low}"/>`;
+  } else {
+    picture = `<path class="shape" d="M${cx - a},${low} L${cx - b},${high} A${b} ${flat(b)} 0 0 1 ${cx + b},${high} L${cx + a},${low} A${a} ${flat(a)} 0 0 1 ${cx - a},${low} Z"/>
+      <path class="back" d="M${cx - a},${low} A${a} ${flat(a)} 0 0 1 ${cx + a},${low}"/>
+      <path class="dim" d="M${cx - b},${high} A${b} ${flat(b)} 0 0 0 ${cx + b},${high}"/>`;
+    if (key === 'tube') {
+      const i = half(size.d);
+      picture += `<ellipse class="shape" cx="${cx}" cy="${high}" rx="${i}" ry="${flat(b) * i / b}"/>
+        <path class="back" d="M${cx - i},${high} V${low} M${cx + i},${high} V${low}"/>` + across(high - flat(b) - 12, i, label('d', size.d), true);
+    }
+    if (key === 'cone' && size.d) picture += across(high - flat(b) - 12, b, label('d', size.d), true);
+  }
+  $('diagram').innerHTML = picture + across(low + flat(a) + 16, a, label(size.D ? 'D' : 'd', base))
+    + `<path class="guide" d="M${cx + (key === 'cap' ? 0 : b)},${high} H${cx + edge + 30} M${cx + a},${low} H${cx + edge + 30}"/>`
+    + upright(high, low, cx + edge + 30, label('h', size.h));
+}
+
+function read(shape) {
+  const size = {};
+  for (const [key, name] of shape.fields) {
+    const value = $(`size-${key}`).valueAsNumber;
+    const zero = shape.mayBeZero === key;
+    if (!(zero ? value >= 0 : value > 0)) return { problem: `Enter the ${name.toLowerCase()} as ${zero ? 'zero or a number above it' : 'a number above zero'}.` };
+    size[key] = value;
+  }
+  const problem = shape.check?.(size);
+  return problem ? { problem } : { size };
+}
+
+// Remembers what was typed for each shape, so switching back keeps it.
+const typed = {};
+function showFields() {
+  const key = $('shape').value, shape = SHAPES[key];
+  $('fields').replaceChildren(...shape.fields.map(([id, name, start]) => {
+    const label = document.createElement('label'), caption = document.createElement('span'), input = document.createElement('input');
+    caption.dataset.length = name;
+    Object.assign(input, { id: `size-${id}`, type: 'number', step: 'any', min: 0, value: typed[key + id] ?? start });
+    input.addEventListener('input', () => { typed[key + id] = input.value; });
+    label.append(caption, input);
+    return label;
+  }));
+  $('shape-hint').textContent = `${shape.hint ? shape.hint + ' ' : ''}Changing the unit relabels your numbers but doesn’t convert them.`;
+  $('formulas').innerHTML = shape.formulas.map(([name, formula]) => `<dt>${name}</dt><dd>${formula}</dd>`).join('')
+    + '<dt>Weight</dt><dd>volume × density</dd>';
+}
+
+function update() {
+  const key = $('shape').value, shape = SHAPES[key], unit = $('unit').value;
+  for (const label of document.querySelectorAll('[data-length]')) {
+    const symbol = shape.fields.find(([, name]) => name === label.dataset.length)[0];
+    label.textContent = `${label.dataset.length}, ${symbol} (${unit})`;
+  }
+  let { size, problem = '' } = read(shape);
+  const wantsWeight = $('density').value !== '' || $('density').validity.badInput;
+  const density = $('density').valueAsNumber;
+  if (!problem && wantsWeight && !(density > 0)) problem = 'Enter the density as a number above zero, or leave it empty.';
+  $('message').textContent = problem;
+  $('message').hidden = !problem;
+
+  const result = size && shape.work(size);
+  const cubic = result && result.volume * CM[unit] ** 3;
+  const grams = density > 0 && cubic ? cubic * density : undefined;
+  const small = cubic < 1000, light = grams < 1000, ounces = grams / 28.349523125;
+  draw(key, size);
+  $('volume-results').replaceChildren(
+    box('Volume', result?.volume, unit + '³'),
+    box(small ? 'Volume in millilitres' : 'Volume in litres', cubic && (small ? cubic : cubic / 1000), small ? 'ml' : 'litres'),
+    ...(wantsWeight ? [
+      box('Weight', grams && (light ? grams : grams / 1000), light ? 'g' : 'kg'),
+      box(ounces < 16 ? 'Weight in ounces' : 'Weight in pounds', grams && (ounces < 16 ? ounces : ounces / 16), ounces < 16 ? 'oz' : 'lb'),
+    ] : []));
+  const areas = result?.areas ?? [];
+  $('area-results').replaceChildren(box('Total surface area', result && areas.reduce((sum, [, area]) => sum + area, 0), unit + '²'),
+    ...(areas.length > 1 ? areas.map(([name, area]) => box(name, area, unit + '²')) : []));
+  const extras = result?.extras ?? [];
+  $('other').hidden = !extras.length;
+  $('other-results').replaceChildren(...extras.map(([name, value, power]) => box(name, value, withPower(power))));
+}
+
+for (const [key, { name }] of Object.entries(SHAPES)) $('shape').add(new Option(name, key));
+$('material').add(new Option('None', ''));
+for (const name of Object.keys(MATERIALS)) $('material').add(new Option(name, name));
+$('material').add(new Option('Other, enter the density', 'other'));
+$('shape').addEventListener('input', showFields);
+$('material').addEventListener('input', () => {
+  const choice = $('material').value;
+  if (choice !== 'other') $('density').value = MATERIALS[choice] ?? '';
+});
+$('density').addEventListener('input', () => { $('material').value = $('density').value === '' ? '' : 'other'; });
+$('form').addEventListener('input', update);
+$('form').addEventListener('submit', event => event.preventDefault());
+$('material').value = 'Mild steel';
+$('density').value = MATERIALS['Mild steel'];
+showFields();
+update();
+</script>
+</body>
+</html>
