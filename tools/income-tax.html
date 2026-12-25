@@ -61,7 +61,7 @@
   .grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
   .scroll { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .scroll + h2 { margin-top: 24px; }
+  .next { margin-top: 24px; }
   th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
   th { font-weight: 600; }
   th:first-child, td:first-child { text-align: left; padding-left: 0; white-space: normal; }
@@ -69,9 +69,11 @@
   thead th { font-size: 13px; color: var(--muted); }
   tr.total th, tr.total td { font-weight: 600; border-bottom: 0; }
   .date { border-left: 4px solid var(--accent); }
+  .narrow { max-width: 320px; }
+  .hint a { color: var(--heading); }
   .date a { color: var(--heading); }
   .date p + p { margin-top: 8px; }
-  @media (min-width: 700px) { .grid { grid-template-columns: 1fr 1fr 1.6fr; } }
+  @media (min-width: 700px) { .grid { grid-template-columns: 1fr 1fr 1.6fr; } .grid:has(.benefit) { grid-template-columns: 1fr 1fr 1fr; } }
   @media (max-width: 560px) { section { padding: 16px; } th, td, thead th { padding: 8px 0 8px 8px; font-size: 13px; } thead th { white-space: normal; } }
 </style>
 </head>
@@ -100,6 +102,24 @@
       </div>
       <label class="check"><input type="checkbox" id="ni" checked>Include employee National Insurance</label>
     </section>
+    <section>
+      <h2>Student loan</h2>
+      <label class="narrow">Repayment plan<select id="plan">
+        <option value="">No student loan</option>
+        <option value="1">Plan 1</option><option value="2">Plan 2</option><option value="4">Plan 4</option><option value="5">Plan 5</option>
+      </select></label>
+      <label class="check"><input type="checkbox" id="postgrad">I also have, or only have, a Postgraduate Loan</label>
+      <p class="hint">Not sure which plan? <a href="https://www.gov.uk/repaying-your-student-loan/which-repayment-plan-you-are-on">Check on GOV.UK</a>. If you have more than one plan, choose the one with the lowest threshold: Plan 5, then 1, 2 and 4.</p>
+    </section>
+    <section>
+      <h2>Taxable benefits</h2>
+      <div class="grid">
+        <label>Company car and fuel (£ a year)<input id="car" class="benefit" inputmode="decimal" autocomplete="off"></label>
+        <label>Private medical insurance (£ a year)<input id="medical" class="benefit" inputmode="decimal" autocomplete="off"></label>
+        <label>Other benefits (£ a year)<input id="other" class="benefit" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <p class="hint">Enter the taxable value for the whole year, which is on your P11D form or payslip. For a company car this isn’t the price of the car. Leave the boxes empty if you have no benefits.</p>
+    </section>
   </form>
 
   <section>
@@ -114,7 +134,8 @@
       <thead><tr><td></td><th scope="col">Year</th><th scope="col">Month</th><th scope="col">Week</th></tr></thead>
       <tbody id="summary"></tbody>
     </table></div>
-    <h2>How the income tax adds up</h2>
+    <p class="hint" id="benefit-note" hidden></p>
+    <h2 class="next">How the income tax adds up</h2>
     <div class="scroll"><table>
       <thead><tr><th scope="col">Band</th><th scope="col">Rate</th><th scope="col">Income in band</th><th scope="col">Tax</th></tr></thead>
       <tbody id="bands"></tbody>
@@ -126,11 +147,11 @@
     <h2>Date of these figures</h2>
     <p id="old" class="message" hidden>That tax year has ended, so these rates may be out of date. Check GOV.UK for the current ones.</p>
     <p>Rates are for the <strong>2026 to 2027 tax year</strong> (6 April 2026 to 5 April 2027), checked on <strong>25 December 2026</strong>.</p>
-    <p>Sources: <a href="https://www.gov.uk/income-tax-rates">Income Tax rates</a> and <a href="https://www.gov.uk/guidance/rates-and-thresholds-for-employers-2026-to-2027">rates and thresholds for employers</a> on GOV.UK.</p>
+    <p>Sources: <a href="https://www.gov.uk/income-tax-rates">Income Tax rates</a> and <a href="https://www.gov.uk/guidance/rates-and-thresholds-for-employers-2026-to-2027">rates and thresholds for employers</a>, which include student loans, on GOV.UK.</p>
   </section>
 
   <footer>
-    An estimate for one job with the standard Personal Allowance. It leaves out pension contributions, student loans, savings and dividend income, benefits, Marriage Allowance and Blind Person’s Allowance. It also assumes you’re under State Pension age and paid evenly through the year. Your payslip can differ slightly because of rounding and your tax code.
+    An estimate for one job with the standard Personal Allowance. It leaves out pension contributions, savings and dividend income, Marriage Allowance and Blind Person’s Allowance. It also assumes you’re under State Pension age and paid evenly through the year. Taxable benefits are counted for income tax only, which is right for most of them, but a few also count for National Insurance and student loans. Your payslip can differ slightly because of rounding and your tax code.
   </footer>
 </main>
 
@@ -142,9 +163,11 @@ const BANDS = {
   scot: [['Starter', 19, 3967], ['Basic', 20, 16956], ['Intermediate', 21, 31092], ['Higher', 42, 62430], ['Advanced', 45, 125140], ['Top', 48, Infinity]],
 };
 const NI = { from: 12570, upper: 50270, main: 8, above: 2 };
+const LOAN_FROM = { 1: 26900, 2: 29385, 4: 33795, 5: 25000 }, LOAN_RATE = 9;
+const POSTGRAD = { from: 21000, rate: 6 };
 const YEAR_ENDS = new Date(2027, 3, 6);
 
-function calculate(income, region, withNI) {
+function incomeTax(income, region) {
   // The allowance falls by £1 for every whole £2 above £100,000.
   const allowance = Math.max(0, ALLOWANCE - Math.floor(Math.max(0, income - TAPER_FROM) / 2));
   const taxable = Math.max(0, income - allowance);
@@ -154,9 +177,17 @@ function calculate(income, region, withNI) {
     from = to;
     return { name, rate, amount, tax: amount * rate / 100 };
   });
-  const tax = bands.reduce((sum, band) => sum + band.tax, 0);
-  const ni = !withNI ? 0 : Math.max(0, Math.min(income, NI.upper) - NI.from) * NI.main / 100 + Math.max(0, income - NI.upper) * NI.above / 100;
-  return { income, allowance, taxFree: Math.min(income, allowance), bands, tax, ni, net: income - tax - ni };
+  return { allowance, taxFree: Math.min(income, allowance), bands, tax: bands.reduce((sum, band) => sum + band.tax, 0) };
+}
+
+// Benefits are charged to income tax, but not to employee National Insurance or loan repayments.
+function calculate(pay, { region, withNI, plan, postgrad, benefits = 0 }) {
+  const result = incomeTax(pay + benefits, region);
+  const ni = !withNI ? 0 : Math.max(0, Math.min(pay, NI.upper) - NI.from) * NI.main / 100 + Math.max(0, pay - NI.upper) * NI.above / 100;
+  const loan = plan ? Math.max(0, pay - LOAN_FROM[plan]) * LOAN_RATE / 100 : 0;
+  const postgradLoan = postgrad ? Math.max(0, pay - POSTGRAD.from) * POSTGRAD.rate / 100 : 0;
+  const deducted = result.tax + ni + loan + postgradLoan;
+  return { ...result, pay, benefits, income: pay + benefits, benefitTax: result.tax - incomeTax(pay, region).tax, ni, loan, postgradLoan, deducted, net: pay - deducted };
 }
 
 const $ = id => document.getElementById(id);
@@ -180,32 +211,40 @@ function box(name, value, main) {
   return div;
 }
 
+function number(text) {
+  const typed = text.replace(/[£,\s]/g, '');
+  return /^(\d+\.?\d*|\.\d+)$/.test(typed) && Number(typed) * 52 <= 1e10 ? Number(typed) : NaN;
+}
+
 function update() {
-  const typed = $('pay').value.replace(/[£,\s]/g, '');
-  const pay = /^(\d+\.?\d*|\.\d+)$/.test(typed) ? Number(typed) : NaN;
-  const valid = pay * 52 <= 1e10, withNI = $('ni').checked;
-  $('message').hidden = valid;
-  $('message').textContent = valid ? '' : 'Enter your pay as a number, such as 35,000.';
-  const r = valid ? calculate(pay * Number($('period').value), $('region').value, withNI) : null;
+  const pay = number($('pay').value), withNI = $('ni').checked, plan = $('plan').value, postgrad = $('postgrad').checked;
+  const benefits = [...document.querySelectorAll('.benefit')].reduce((sum, input) => sum + (input.value.trim() ? number(input.value) : 0), 0);
+  const problem = isNaN(pay) ? 'Enter your pay as a number, such as 35,000.' : isNaN(benefits) ? 'Enter each taxable benefit as a number, such as 1,200, or leave it empty.' : '';
+  $('message').hidden = !problem;
+  $('message').textContent = problem;
+  const r = problem ? null : calculate(pay * Number($('period').value), { region: $('region').value, withNI, plan, postgrad, benefits });
   const show = value => r ? money(value) : '–';
-  const after = withNI ? 'Take-home pay' : 'Pay after income tax';
+  const after = withNI ? 'Take-home pay' : plan || postgrad ? 'Pay after deductions' : 'Pay after income tax';
+  // Each deduction appears only when it has been chosen.
+  const deductions = [['Income tax', r?.tax], ...(withNI ? [['National Insurance', r?.ni]] : []),
+    ...(plan ? [[`Student loan (Plan ${plan})`, r?.loan]] : []), ...(postgrad ? [['Postgraduate Loan', r?.postgradLoan]] : [])];
 
   $('results').replaceChildren(
     box(`${after} a year`, show(r?.net), true),
-    box('Income tax a year', show(r?.tax)),
-    ...(withNI ? [box('National Insurance a year', show(r?.ni))] : []),
+    ...deductions.map(([name, value]) => box(`${name} a year`, show(value))),
     box(`${after} a month`, show(r?.net / 12)),
-    box('Share of pay deducted', r ? percent(r.income ? 100 * (r.tax + r.ni) / r.income : 0) : '–'));
+    box('Share of pay deducted', r ? percent(r.pay ? 100 * r.deducted / r.pay : 0) : '–'));
 
   const line = (name, value, total) => row(name, [1, 12, 52].map(n => show(value / n)), total);
-  $('summary').replaceChildren(line('Pay before tax', r?.income), line('Income tax', r?.tax),
-    ...(withNI ? [line('National Insurance', r?.ni)] : []), line(after, r?.net, true));
+  $('summary').replaceChildren(line('Pay before tax', r?.pay), ...deductions.map(([name, value]) => line(name, value)), line(after, r?.net, true));
+  $('benefit-note').hidden = !r?.benefits;
+  $('benefit-note').textContent = r ? `Your ${money(r.benefits)} of taxable benefits adds ${money(r.benefitTax)} a year to your income tax. The benefits aren’t counted as pay above because you don’t get them as money.` : '';
 
   $('bands').replaceChildren(...(r ? [row('Personal Allowance', ['0%', money(r.taxFree), money(0)]),
     ...r.bands.map(b => row(b.name, [b.rate + '%', money(b.amount), money(b.tax)])),
-    row('Total', ['', money(r.income), money(r.tax)], true)] : []));
+    row(r.benefits ? 'Total, with benefits' : 'Total', ['', money(r.income), money(r.tax)], true)] : []));
   $('taper').hidden = !r || r.allowance === ALLOWANCE;
-  $('taper').textContent = r ? `Your Personal Allowance is ${r.allowance ? 'reduced to ' + money(r.allowance) : 'zero'} because it falls by £1 for every £2 you earn above £100,000.` : '';
+  $('taper').textContent = r ? `Your Personal Allowance is ${r.allowance ? 'reduced to ' + money(r.allowance) : 'zero'} because it falls by £1 for every £2 of income above £100,000.` : '';
 }
 
 $('form').addEventListener('input', update);
