@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord calculator</title>
+<meta name="description" content="Enter any two measurements of a circle, chord, arc or segment and get all the rest.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  h3 { font-size: 14px; font-weight: 600; margin: 16px 0 8px; }
+  svg { display: block; width: 100%; height: auto; }
+  svg text { font-size: 15px; fill: var(--text); paint-order: stroke; stroke: var(--surface); stroke-width: 4; }
+  .circle { fill: none; stroke: var(--field); stroke-width: 1.5; }
+  .segment { fill: var(--heading); fill-opacity: .16; }
+  .arc, .chord { fill: none; stroke: var(--heading); stroke-width: 3; }
+  .radius { fill: none; stroke: var(--field); stroke-width: 2; }
+  .guide { fill: none; stroke: var(--muted); stroke-dasharray: 4 4; }
+  .dim { fill: none; stroke: var(--muted); }
+  #choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+  button { height: auto; min-height: 40px; padding: 6px 16px; }
+  button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .formulas { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 8px 20px; }
+  .formulas dt { font-size: 14px; }
+  .formulas dd { font-size: 16px; font-weight: 400; color: var(--text); }
+  @media (max-width: 560px) {
+    svg text { font-size: 20px; }
+    .results { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+    .formulas { grid-template-columns: 1fr; gap: 0; }
+    .formulas dd { margin-bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Mathematics</a>
+  </nav>
+  <h1>Chord calculator</h1>
+  <p>Enter any two measurements of a circle, chord, arc or segment and get all the rest</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>What you know</h2>
+      <div class="grid">
+        <label>First measurement<select id="first"></select></label>
+        <label><span id="first-label"></span><input id="first-value" type="number" step="any" min="0" value="5"></label>
+        <label>Second measurement<select id="second"></select></label>
+        <label><span id="second-label"></span><input id="second-value" type="number" step="any" min="0" value="8"></label>
+        <label>Unit of length<select id="unit">
+          <option>mm</option><option>cm</option><option>m</option><option value="in">inches</option><option value="ft">feet</option>
+        </select></label>
+      </div>
+      <p class="hint">Every length uses the same unit, and areas use its square. Changing the unit relabels your numbers but doesn’t convert them.</p>
+    </section>
+  </form>
+
+  <section>
+    <h2>Results</h2>
+    <p id="message" class="message" role="status" hidden></p>
+    <div id="choice" hidden>
+      <p id="choice-text"></p>
+      <div id="choices" role="group" aria-labelledby="choice-text"></div>
+    </div>
+    <svg id="diagram" viewBox="0 0 640 362" role="img" aria-label="Circle with the chord, its height, the radius and the angle marked"></svg>
+    <h3>Chord and arc</h3>
+    <dl class="results" id="chord-results"></dl>
+    <h3>Areas</h3>
+    <dl class="results" id="area-results"></dl>
+    <h3>Whole circle</h3>
+    <dl class="results" id="circle-results"></dl>
+  </section>
+
+  <section>
+    <h2>Formulas</h2>
+    <dl class="formulas">
+      <dt>Chord</dt><dd><i>c</i> = 2<i>r</i> sin(<i>θ</i>/2) = 2√(<i>h</i>(2<i>r</i> − <i>h</i>))</dd>
+      <dt>Height</dt><dd><i>h</i> = <i>r</i>(1 − cos(<i>θ</i>/2))</dd>
+      <dt>Centre to chord</dt><dd><i>d</i> = |<i>r</i> − <i>h</i>| = √(<i>r</i>² − <i>c</i>²/4)</dd>
+      <dt>Radius from chord and height</dt><dd><i>r</i> = <i>c</i>²/(8<i>h</i>) + <i>h</i>/2</dd>
+      <dt>Arc</dt><dd><i>s</i> = <i>rθ</i></dd>
+      <dt>Sector area</dt><dd><i>r</i>²<i>θ</i>/2</dd>
+      <dt>Segment area</dt><dd><i>r</i>²(<i>θ</i> − sin <i>θ</i>)/2</dd>
+    </dl>
+    <p class="hint">The angle <i>θ</i> is in radians in the arc and area formulas. Some pairs, such as an arc and its chord, have no tidy formula, so this page solves those numerically.</p>
+  </section>
+
+  <footer>
+    The height is the greatest distance from the chord to the arc, also called the sagitta or sag. The distance from the centre to the chord is also called the apothem. A sector is the slice between two radii, and a segment is the part the chord cuts off.
+  </footer>
+</main>
+
+<script>
+// Every measurement is radius^power × shape(angle), with the angle in radians between 0 and 2π.
+// Two measurements in the same group carry the same information, so they can't be used together.
+const RAD = Math.PI / 180;
+const MEASURES = {
+  radius: { name: 'Radius', symbol: 'r', power: 1, group: 'size', shape: () => 1 },
+  diameter: { name: 'Diameter', power: 1, group: 'size', shape: () => 2 },
+  chord: { name: 'Chord length', symbol: 'c', power: 1, shape: t => 2 * Math.sin(t / 2) },
+  height: { name: 'Chord height', symbol: 'h', power: 1, shape: t => 2 * Math.sin(t / 4) ** 2 },
+  apothem: { name: 'Centre to chord', symbol: 'd', power: 1, shape: t => Math.abs(t - Math.PI) < 1e-12 ? 0 : Math.abs(Math.cos(t / 2)) },
+  degrees: { name: 'Central angle (degrees)', symbol: 'θ', power: 0, group: 'angle', shape: t => t / RAD },
+  radians: { name: 'Central angle (radians)', symbol: 'θ', power: 0, group: 'angle', shape: t => t },
+  arc: { name: 'Arc length', symbol: 's', power: 1, shape: t => t },
+  sector: { name: 'Sector area', power: 2, shape: t => t / 2 },
+  segment: { name: 'Segment area', power: 2, shape: segmentShape },
+  circumference: { name: 'Circumference', power: 1, group: 'size', shape: () => 2 * Math.PI },
+  area: { name: 'Circle area', power: 2, group: 'size', shape: () => Math.PI },
+};
+const groupOf = key => MEASURES[key].group ?? key;
+
+function segmentShape(t) {
+  // The series avoids subtracting two nearly equal numbers for shallow arcs.
+  return t < 0.05 ? t ** 3 / 12 * (1 - t * t / 20 + t ** 4 / 840) : (t - Math.sin(t)) / 2;
+}
+
+// Angles to search: closely spaced near 0 and 2π, evenly spaced between.
+const ANGLES = (() => {
+  const near = Array.from({ length: 120 }, (_, i) => 1e-7 * (5e5) ** (i / 120));
+  const middle = Array.from({ length: 801 }, (_, i) => 0.05 + i / 800 * (2 * Math.PI - 0.1));
+  return [...near, ...middle, ...near.map(t => 2 * Math.PI - t).reverse()];
+})();
+
+function bisect(f, low, high) {
+  const start = Math.sign(f(low));
+  for (let i = 0; i < 100; i++) {
+    const middle = (low + high) / 2;
+    if (Math.sign(f(middle)) === start) low = middle; else high = middle;
+  }
+  return (low + high) / 2;
+}
+function lowest(f, low, high) {
+  for (let i = 0; i < 120; i++) {
+    const a = low + (high - low) / 3, b = high - (high - low) / 3;
+    if (f(a) < f(b)) high = b; else low = a;
+  }
+  return (low + high) / 2;
+}
+
+// Finds every circle and angle that gives both measurements.
+function solve(keyA, a, keyB, b) {
+  if (groupOf(keyA) === 'angle') return solve(keyB, b, keyA, a);
+  const A = MEASURES[keyA], B = MEASURES[keyB];
+  const radiusFor = t => (a / A.shape(t)) ** (1 / A.power);
+  if (groupOf(keyB) === 'angle') {
+    const t = keyB === 'degrees' ? b * RAD : b;
+    return A.shape(t) > 0 ? [{ t, r: radiusFor(t) }] : [];
+  }
+  // Comparing the two measurements removes the radius, leaving one equation in the angle.
+  const target = Math.log(a) / A.power - Math.log(b) / B.power;
+  const f = t => Math.log(A.shape(t)) / A.power - Math.log(B.shape(t)) / B.power - target;
+  const values = ANGLES.map(f), last = ANGLES.length - 1;
+  const roots = [];
+  for (let i = 0; i < last; i++) {
+    if (values[i] === 0) roots.push(ANGLES[i]);
+    else if (values[i] * values[i + 1] < 0) roots.push(bisect(f, ANGLES[i], ANGLES[i + 1]));
+    // A turning point between grid angles can touch zero, as when the chord is the diameter.
+    if (i && values[i] && Math.abs(values[i]) <= Math.abs(values[i - 1]) && Math.abs(values[i]) <= Math.abs(values[i + 1])
+        && values[i] * values[i - 1] > 0 && values[i] * values[i + 1] > 0) {
+      const sign = Math.sign(values[i]);
+      const turn = lowest(t => sign * f(t), ANGLES[i - 1], ANGLES[i + 1]), depth = sign * f(turn);
+      if (Math.abs(depth) < 1e-12) roots.push(turn);
+      else if (depth < 0) roots.push(bisect(f, ANGLES[i - 1], turn), bisect(f, turn, ANGLES[i + 1]));
+    }
+  }
+  const found = [];
+  for (let t of roots.sort((x, y) => x - y)) {
+    // Only the limit of a vanishing or complete arc fits, which isn't a real answer.
+    if (Math.abs(f(t) - values[0]) < 1e-12 || Math.abs(f(t) - values[last]) < 1e-12) continue;
+    if (Math.abs(t - Math.PI) < 1e-6) t = Math.PI;
+    if (!found.some(other => Math.abs(other.t - t) < 1e-6 * t)) found.push({ t, r: radiusFor(t) });
+  }
+  return found;
+}
+
+// The smallest and largest value the second measurement can take, given the first.
+function limits(keyA, a, keyB) {
+  const A = MEASURES[keyA], B = MEASURES[keyB];
+  let low = { value: Infinity }, high = { value: -Infinity };
+  ANGLES.forEach((t, i) => {
+    const value = B.shape(t) * (a / A.shape(t)) ** (B.power / A.power);
+    const atEnd = i === 0 || i === ANGLES.length - 1;
+    if (value < low.value) low = { value, atEnd };
+    if (value > high.value) high = { value, atEnd };
+  });
+  return { low, high };
+}
+
+const $ = id => document.getElementById(id);
+const format = (number, digits = 6) => new Intl.NumberFormat('en-GB', { maximumSignificantDigits: digits }).format(number);
+const unitOf = key => ['', $('unit').value, $('unit').value + '²'][MEASURES[key].power];
+const valueOf = (key, { t, r }) => MEASURES[key].shape(t) * r ** MEASURES[key].power;
+const plainName = key => MEASURES[key].name.toLowerCase().replace('centre to chord', 'distance from the centre to the chord');
+const withUnit = (key, value, digits) => key === 'degrees' ? format(value, digits) + '°' : `${format(value, digits)} ${key === 'radians' ? 'rad' : unitOf(key)}`;
+let chosen = 0;
+
+function explain(keyA, a, keyB, b) {
+  if (groupOf(keyA) === 'angle' || groupOf(keyB) === 'angle') return 'At 180° the chord passes through the centre, so its distance from the centre can’t set the size of the circle. Enter a different measurement.';
+  const { low, high } = limits(keyA, a, keyB);
+  const start = `With a ${plainName(keyA)} of ${withUnit(keyA, a)}, the ${plainName(keyB)} `.replace('a arc', 'an arc');
+  if (b >= high.value * (1 - 1e-9)) return `${start}${high.atEnd ? 'has to be less than' : 'can’t be more than'} ${withUnit(keyB, high.value)}.`;
+  if (b <= low.value * (1 + 1e-9)) return `${start}${low.atEnd ? 'has to be more than' : 'can’t be less than'} ${withUnit(keyB, low.value)}.`;
+  return 'No circle fits both of these measurements.';
+}
+
+function findProblem(key, value) {
+  if (!(value > 0)) return `Enter the ${plainName(key)} as a number above zero.`;
+  if (key === 'degrees' && value >= 360) return 'The central angle has to be less than 360°.';
+  if (key === 'radians' && value >= 2 * Math.PI) return 'The central angle has to be less than 2π (6.28319) radians.';
+  return '';
+}
+
+function showResults(id, keys, solution) {
+  $(id).replaceChildren(...keys.map(key => {
+    const box = document.createElement('div'), term = document.createElement('dt'), detail = document.createElement('dd');
+    const { name, symbol } = MEASURES[key];
+    term.textContent = name.replace(/ \(.*/, '') + (symbol ? `, ${symbol}` : '');
+    if (!solution) detail.textContent = '–';
+    else {
+      const unit = document.createElement('small');
+      detail.textContent = format(valueOf(key, solution)) + (key === 'degrees' ? '°' : '');
+      unit.textContent = key === 'degrees' ? '' : ' ' + (key === 'radians' ? 'rad' : unitOf(key));
+      detail.append(unit);
+    }
+    box.append(term, detail);
+    return box;
+  }));
+}
+
+function draw(solution) {
+  $('diagram').innerHTML = '';
+  if (!solution) return;
+  const { t } = solution, cx = 290, top = 45;
+  // Shallow arcs are drawn larger, with the centre of the circle outside the picture.
+  const shallow = t < 24 * RAD;
+  const R = shallow ? 190 / Math.sin(t / 2) : 125, cy = top + R;
+  const half = R * MEASURES.chord.shape(t) / 2, level = top + R * MEASURES.height.shape(t);
+  const label = key => `${MEASURES[key].symbol} = ${withUnit(key, valueOf(key, solution), 5)}`;
+  const text = (x, y, words, anchor = 'middle') => `<text x="${x}" y="${y}" text-anchor="${anchor}">${words}</text>`;
+
+  // The arc as points measured down from its top, which stays accurate for very long radii.
+  const points = Array.from({ length: 121 }, (_, i) => {
+    const angle = (i / 120 - 0.5) * t;
+    return `${cx + R * Math.sin(angle)},${top + 2 * R * Math.sin(angle / 2) ** 2}`;
+  }).join(' L');
+  const bottom = shallow ? 270 : cy + R + 22, side = cx + (shallow ? 190 : R) + 28;
+  let inside;
+  if (shallow) {
+    const lean = (bottom - 20 - level) * Math.tan(t / 2);
+    inside = `<path class="radius" d="M${cx - half},${level} L${cx - half + lean},${bottom - 20} M${cx + half},${level} L${cx + half - lean},${bottom - 20}"/>`
+      + text(cx, 190, `${label('radius')}, ${label('degrees')}`) + text(cx, 215, 'The centre is outside the picture');
+  } else {
+    const major = t > Math.PI, mark = 24;
+    const x = mark * Math.sin(t / 2), y = cy - mark * Math.cos(t / 2);
+    inside = `<circle class="circle" cx="${cx}" cy="${cy}" r="${R}"/>
+      <path class="segment" d="M${points} Z"/>
+      <path class="radius" d="M${cx - half},${level} L${cx},${cy} L${cx + half},${level}"/>
+      <path class="guide" d="M${cx},${cy} V${level}"/>
+      <path class="dim" d="M${cx - x},${y} A${mark} ${mark} 0 ${major ? 1 : 0} 1 ${cx + x},${y}"/>`
+      + text(cx, major ? cy - mark - 10 : cy + 22, label('degrees'))
+      // Letters on the lines, where there is room for them.
+      + (half > 60 ? text(cx - half / 2 - 10, (cy + level) / 2 + (major ? -6 : 14), 'r') : '')
+      + (half > 60 && Math.abs(cy - level) > 60 ? text(cx + 10, (cy + level) / 2 + (major ? 10 : -4), 'd') : '')
+      + text(20, 150, label('radius'), 'start')
+      + text(20, 180, label('apothem'), 'start');
+  }
+  $('diagram').innerHTML = `${shallow ? `<path class="segment" d="M${points} Z"/>` : ''}${inside}
+    <path class="arc" d="M${points}"/>
+    <path class="chord" d="M${cx - half},${level} H${cx + half}"/>
+    <path class="guide" d="M${cx},${top} H${side + 6} M${cx + half},${level} H${side + 6} M${cx - half},${level} V${bottom + 6} M${cx + half},${level} V${bottom + 6}"/>
+    <path class="dim" d="M${side},${top} V${level} M${side - 6},${top} h12 M${side - 6},${level} h12 M${cx - half},${bottom} H${cx + half} M${cx - half},${bottom - 6} v12 M${cx + half},${bottom - 6} v12"/>`
+    + text(cx, top - 16, label('arc')) + text(cx, bottom + 32, label('chord'))
+    + text(side + 12, (top + level) / 2 + 5, label('height'), 'start');
+}
+
+function update() {
+  const [keyA, keyB] = [$('first').value, $('second').value];
+  const [a, b] = [$('first-value').valueAsNumber, $('second-value').valueAsNumber];
+  for (const [id, other] of [['first', keyB], ['second', keyA]]) {
+    for (const option of $(id).options) option.disabled = groupOf(option.value) === groupOf(other);
+    const key = $(id).value;
+    $(`${id}-label`).textContent = MEASURES[key].name + (unitOf(key) ? ` (${unitOf(key)})` : '');
+  }
+  let problem = findProblem(keyA, a) || findProblem(keyB, b);
+  const solutions = problem ? [] : solve(keyA, a, keyB, b);
+  if (!problem && !solutions.length) problem = explain(keyA, a, keyB, b);
+  $('message').textContent = problem;
+  $('message').hidden = !problem;
+
+  if (chosen >= solutions.length) chosen = 0;
+  $('choice').hidden = solutions.length < 2;
+  $('choice-text').textContent = `${solutions.length === 2 ? 'Two' : solutions.length} answers fit these measurements. Choose the one you want:`;
+  $('choices').replaceChildren(...solutions.map((solution, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `Angle ${withUnit('degrees', valueOf('degrees', solution))}, radius ${withUnit('radius', solution.r)}`;
+    button.setAttribute('aria-pressed', i === chosen);
+    button.addEventListener('click', () => { chosen = i; update(); $('choices').children[i].focus(); });
+    return button;
+  }));
+
+  const solution = solutions[chosen];
+  draw(solution);
+  showResults('chord-results', ['chord', 'height', 'apothem', 'arc', 'degrees', 'radians'], solution);
+  showResults('area-results', ['sector', 'segment'], solution);
+  showResults('circle-results', ['radius', 'diameter', 'circumference', 'area'], solution);
+}
+
+for (const id of ['first', 'second']) for (const [key, { name }] of Object.entries(MEASURES)) $(id).add(new Option(name, key));
+$('first').value = 'radius';
+$('second').value = 'chord';
+$('form').addEventListener('input', () => { chosen = 0; update(); });
+$('form').addEventListener('submit', event => event.preventDefault());
+update();
+</script>
+</body>
+</html>

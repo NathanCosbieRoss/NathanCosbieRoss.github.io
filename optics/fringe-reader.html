@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fringe reader</title>
+<meta name="description" content="A game for practising interferogram reading: estimate the power and irregularity of a surface in fringes.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 10px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  fieldset { border: 0; padding: 0; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+  legend { font-size: 13px; color: var(--muted); padding: 0; }
+  .choice { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 15px; color: var(--text); cursor: pointer; }
+  input[type=radio], input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--heading); }
+  .game { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; }
+  @media (max-width: 680px) { .game { grid-template-columns: minmax(0, 1fr); } }
+  .picture { position: relative; aspect-ratio: 1; background: #0b0d10; border-radius: 6px; overflow: hidden; }
+  .picture canvas, .picture svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .picture svg { cursor: crosshair; touch-action: none; }
+  .picture line { stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .picture text { fill: #fff; stroke: #000; stroke-width: 5px; paint-order: stroke; font-size: 24px; font-weight: 600; text-anchor: middle; }
+  .measure { stroke: #fff; }
+  .axis { stroke: #ffc107; stroke-dasharray: 6 4; }
+  .wedge { fill: #ffc107; }
+  .slider { display: block; font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .slider input { display: block; width: 100%; height: 24px; margin: 2px 0 0; accent-color: var(--heading); }
+  .slider output { color: var(--text); font-variant-numeric: tabular-nums; }
+  .status { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .status strong { color: var(--heading); }
+  .answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; }
+  .answers label { font-size: 13px; color: var(--muted); }
+  .answers input {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  .answers input:read-only { background: var(--surface-2); }
+  input:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  button {
+    height: 40px; margin-top: 16px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: #fff; background: var(--brand); border: 1px solid var(--field); border-radius: 5px;
+  }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  #error { color: var(--error); font-weight: 500; margin-top: 12px; }
+  #feedback { margin-top: 16px; }
+  #feedback p + p { margin-top: 8px; }
+  #verdict { font-size: 18px; font-weight: 600; color: var(--heading); }
+  table { width: 100%; margin: 8px 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 8px; text-align: right; border-top: 1px solid var(--border); }
+  th { font-size: 13px; font-weight: 400; color: var(--muted); }
+  thead th { border-top: 0; }
+  th:first-child { text-align: left; padding-left: 0; }
+  #feedback .choice { margin-top: 10px; }
+  main ul { padding-left: 20px; }
+  li + li { margin-top: 6px; }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html">Optics tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html" aria-current="true">Games</a>
+  </nav>
+  <h1>Fringe reader</h1>
+  <p>Look at the interferogram and estimate the power and irregularity of the surface</p>
+</div></header>
+
+<main>
+  <section>
+    <fieldset id="levels"><legend>Level (changing it starts a new round)</legend></fieldset>
+    <div class="game">
+      <div>
+        <div class="picture">
+          <canvas id="canvas" width="640" height="640" role="img" aria-label="Interferogram of a round surface"></canvas>
+          <svg id="overlay" viewBox="0 0 640 640" aria-hidden="true"></svg>
+        </div>
+        <label class="slider">Tilt: <output id="tilt-out"></output><input id="tilt" type="range" min="0" max="16" step="0.5"></label>
+        <label class="slider">Tilt direction: <output id="angle-out"></output><input id="angle" type="range" min="0" max="180" step="1"></label>
+        <p class="hint">Drag across the picture to measure. The last two lines stay on screen, with lengths as a percentage of the diameter.</p>
+      </div>
+      <div>
+        <p class="status"><span id="progress"></span><span>Score <strong id="score"></strong></span></p>
+        <form id="form" novalidate>
+          <div class="answers">
+            <label>Power A (fringes)<input id="a" type="number" min="0" step="any" inputmode="decimal" autocomplete="off"></label>
+            <label id="b-label">Irregularity B (fringes)<input id="b" type="number" min="0" step="any" inputmode="decimal" autocomplete="off"></label>
+          </div>
+          <p id="error" role="alert" hidden></p>
+          <button id="submit">Check</button>
+        </form>
+        <p class="hint" id="level-hint"></p>
+        <div id="feedback" role="status"></div>
+        <label class="choice" id="remove-label" hidden><input type="checkbox" id="remove">Show with the power taken out</label>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How to read the fringes</h2>
+    <ul>
+      <li><strong>Rings:</strong> with no tilt, the centre is dark. Count the dark rings from the centre to the edge, and add the fraction left over after the last one. Rings get closer together towards the edge, so half a fringe takes up less room there.</li>
+      <li><strong>Oval rings:</strong> count from the centre to the edge along the long axis and along the short axis. Power is the average of the two counts, and irregularity is the difference between them.</li>
+      <li><strong>Tilted fringes:</strong> measure how far a fringe through the centre bows, from its middle to the line joining its ends, and divide by the spacing between fringes. That gives the count along the direction the fringe runs. Turn the tilt to find where the bow is largest and where it is smallest, 90° apart. Those are your two counts, and you average and subtract them as for oval rings.</li>
+      <li><strong>Saddles:</strong> the yellow marker shows which way the surface is tilted. If the fringes bow towards the marker in one of those directions and away from it in the other, make one of the two counts negative before you take the average and the difference.</li>
+      <li><strong>Wavy or S-shaped fringes:</strong> the smooth bow is power. Irregularity is the full range of what is left, from the highest point to the lowest, in fringe spacings.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Conventions used here</h2>
+    <ul>
+      <li>Values follow the ISO 10110-5 form 3/A(B), where A is power and B is irregularity.</li>
+      <li>One fringe is half a wavelength of surface height. At 546.1 nm, the mercury green line, that is 273 nm.</li>
+      <li>Power is the height of the best-fit sphere from centre to edge, compared with the reference surface. The fit is least squares over the full round aperture, and tilt is ignored.</li>
+      <li>Irregularity is the peak-to-valley height left after that sphere is removed. It includes ring-shaped zones, which ISO 10110-5 can also limit separately with a third number, C.</li>
+      <li>Power is given without a sign. A single still picture can’t show whether a surface is high or low.</li>
+      <li>You get full marks within 10% of the true value, or within a fixed limit if that is larger: 0.25 fringe on the first two levels and 0.1 fringe on the others. Marks then fall to zero at four times that error.</li>
+    </ul>
+  </section>
+
+  <footer>
+    The interferograms are simulated. Use them for practice alongside your own inspection procedure. Fringe unit and wavelength from <a href="https://cdn.standards.iteh.ai/samples/42362/31fa7cfd527c4bd58d500c06e15ab7c1/ISO-10110-5-2007.pdf">ISO 10110-5</a>.
+  </footer>
+</main>
+
+<script>
+const ROUND = 5; // interferograms in a round
+const LEVELS = [
+  { id: 'rings', name: 'Rings', tilt: 0, tolerance: 0.25, power: [1, 8, 0.25], shapes: ['sphere'],
+    hint: 'This surface is a perfect sphere, so there is only power to find.' },
+  { id: 'ovals', name: 'Oval rings', tilt: 0, tolerance: 0.25, power: [1.5, 6, 0.25], irregularity: [0.5, 3, 0.25], shapes: ['astigmatism'],
+    hint: 'The surface curves more in one direction than in the other.' },
+  { id: 'tilted', name: 'Tilted fringes', tilt: 8, tolerance: 0.1, power: [0, 1.5, 0.1], irregularity: [0.2, 1, 0.1], shapes: ['astigmatism'],
+    hint: 'Power and irregularity are small, so read them from the bow in the fringes. Try turning the tilt.' },
+  { id: 'mixed', name: 'Mixed', tilt: 10, tolerance: 0.1, power: [0, 3, 0.1], irregularity: [0.2, 1.5, 0.1], shapes: ['astigmatism', 'zone', 'coma'], noise: 0.1,
+    hint: 'Any kind of error, with a noisier picture.' },
+];
+
+// Shapes left over once the best-fit sphere is removed, on a disc of radius 1.
+// Each has a peak-to-valley of 1 and is orthogonal to piston, tilt and power
+// (r²), so a least-squares sphere fit returns exactly the power put in.
+const RESIDUALS = {
+  sphere: () => 0,
+  astigmatism: (x, y) => (x * x - y * y) / 2,
+  zone: (x, y) => { const r2 = x * x + y * y; return (6 * r2 * r2 - 6 * r2 + 1) / 1.5; },
+  coma: (x, y) => (3 * (x * x + y * y) - 2) * x / 2,
+};
+
+// Surface height in fringes at (x, y), zero at the centre.
+function heightAt({ shape, power, irregularity, axis }, x, y, withPower = true) {
+  const c = Math.cos(axis), s = Math.sin(axis);
+  const residual = RESIDUALS[shape];
+  return (withPower ? power * (x * x + y * y) : 0)
+    + irregularity * (residual(x * c + y * s, y * c - x * s) - residual(0, 0));
+}
+
+function randomStep([low, high, step]) {
+  const steps = Math.round((high - low) / step);
+  return +(low + step * Math.floor(Math.random() * (steps + 1))).toFixed(2);
+}
+
+function makeSurface(level) {
+  const shape = level.shapes[Math.floor(Math.random() * level.shapes.length)];
+  return {
+    shape,
+    power: randomStep(level.power),
+    irregularity: level.irregularity ? randomStep(level.irregularity) : 0,
+    axis: Math.random() * Math.PI * (shape === 'coma' ? 2 : 1),
+  };
+}
+
+// Full marks up to the tolerance, falling to 0 at four times the tolerance.
+function marks(guess, truth, tolerance, available) {
+  const limit = Math.max(tolerance, truth * 0.1);
+  const error = Math.abs(guess - truth) - 1e-9;
+  return Math.round(available * Math.min(1, Math.max(0, (4 * limit - error) / (3 * limit))));
+}
+
+const $ = id => document.getElementById(id);
+const SIZE = 640, RADIUS = 300, CENTRE = SIZE / 2;
+const context = $('canvas').getContext('2d');
+const image = context.createImageData(SIZE, SIZE);
+const noise = Float32Array.from({ length: SIZE * SIZE }, () => Math.random() + Math.random() - 1);
+const heights = new Float32Array(SIZE * SIZE);
+
+let level, surface, number, score, answered, lines;
+
+const fringes = value => `${+value.toFixed(2)} ${+value.toFixed(2) === 1 ? 'fringe' : 'fringes'}`;
+
+function computeHeights() {
+  const withPower = !$('remove').checked;
+  for (let row = 0, i = 0; row < SIZE; row++)
+    for (let column = 0; column < SIZE; column++, i++)
+      heights[i] = heightAt(surface, (column + 0.5 - CENTRE) / RADIUS, (CENTRE - row - 0.5) / RADIUS, withPower);
+}
+
+function draw() {
+  const tilt = $('tilt').valueAsNumber, angle = $('angle').valueAsNumber * Math.PI / 180;
+  $('tilt-out').textContent = tilt ? `${fringes(tilt)} across the diameter` : 'none';
+  $('angle-out').textContent = `${$('angle').value}°`;
+  $('angle').disabled = !tilt;
+  const tx = tilt / 2 * Math.cos(angle), ty = tilt / 2 * Math.sin(angle);
+  const grain = level.noise ?? 0;
+  for (let row = 0, i = 0; row < SIZE; row++) {
+    const y = (CENTRE - row - 0.5) / RADIUS;
+    for (let column = 0; column < SIZE; column++, i++) {
+      const x = (column + 0.5 - CENTRE) / RADIUS;
+      const rim = Math.min(1, Math.max(0, (1 - Math.hypot(x, y)) * RADIUS + 0.5)); // smooth edge
+      let light = 0;
+      if (rim) {
+        light = 0.5 - 0.5 * Math.cos(2 * Math.PI * (heights[i] + tx * x + ty * y));
+        light = rim * Math.min(1, Math.max(0, light * (1 - 2 * grain) + grain + noise[i] * grain));
+      }
+      const p = i * 4;
+      image.data[p] = 11 + 119 * light;
+      image.data[p + 1] = 13 + 242 * light;
+      image.data[p + 2] = 16 + 84 * light;
+      image.data[p + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  drawOverlay();
+}
+
+function svg(name, attributes, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const key in attributes) node.setAttribute(key, attributes[key]);
+  if (text) node.textContent = text;
+  return node;
+}
+
+function drawOverlay() {
+  const nodes = [];
+  if ($('tilt').valueAsNumber)
+    nodes.push(svg('path', { class: 'wedge', d: 'M 623 320 l 14 -10 v 20 z', transform: `rotate(${-$('angle').value} ${CENTRE} ${CENTRE})` }));
+  if (answered && surface.shape === 'astigmatism' && !$('remove').checked) {
+    for (const [turn, count] of axisCounts().entries()) {
+      const angle = surface.axis + turn * Math.PI / 2, x = Math.cos(angle), y = -Math.sin(angle);
+      nodes.push(svg('line', { class: 'axis', x1: CENTRE, y1: CENTRE, x2: CENTRE + RADIUS * x, y2: CENTRE + RADIUS * y }));
+      nodes.push(svg('text', { x: CENTRE + 0.72 * RADIUS * x, y: CENTRE + 0.72 * RADIUS * y + 8 }, String(count)));
+    }
+  }
+  for (const { x1, y1, x2, y2 } of lines) {
+    nodes.push(svg('line', { class: 'measure', x1, y1, x2, y2 }));
+    const length = Math.hypot(x2 - x1, y2 - y1) / (2 * RADIUS) * 100;
+    nodes.push(svg('text', { x: Math.min(590, Math.max(50, (x1 + x2) / 2)), y: Math.max(30, (y1 + y2) / 2 - 12) }, `${length.toFixed(1)}%`));
+  }
+  $('overlay').replaceChildren(...nodes);
+}
+
+// Signed fringe count from centre to edge along each axis of an astigmatic surface.
+const axisCounts = () => [surface.power + surface.irregularity / 2, surface.power - surface.irregularity / 2].map(n => +n.toFixed(3));
+
+function explain() {
+  const { shape, power, irregularity } = surface;
+  if (shape === 'sphere') return `There are ${fringes(power)} from the centre to the edge, the same in every direction.`;
+  if (shape === 'zone') return `The power is ${fringes(power)}. The rest is a ring-shaped zone, which makes the fringes wavy. With the power taken out, the full range is ${fringes(irregularity)}.`;
+  if (shape === 'coma') return `The power is ${fringes(power)}. The rest is coma, which is lopsided and pulls the fringes into an S or uneven spacing. With the power taken out, the full range is ${fringes(irregularity)}.`;
+  const [high, low] = axisCounts();
+  const saddle = low < 0 ? ' The surface curves opposite ways along the two axes, so one count is negative.' : '';
+  return `The yellow lines mark the two axes, with counts of ${high} and ${low}.${saddle} Their average gives the power, ${power}, and their difference gives the irregularity, ${irregularity}.`;
+}
+
+const bestKey = () => `fringe-reader-best-${level.id}`;
+function readBest() { try { return Number(localStorage.getItem(bestKey())) || 0; } catch { return 0; } }
+function saveBest(value) { try { localStorage.setItem(bestKey(), value); } catch { /* storage is blocked */ } }
+
+function showStatus() {
+  const best = readBest();
+  $('progress').textContent = `Picture ${number} of ${ROUND}${best ? ` (best round ${best})` : ''}`;
+  $('score').textContent = score;
+}
+
+function nextPicture() {
+  number++;
+  surface = makeSurface(level);
+  answered = false;
+  lines = [];
+  $('remove').checked = false;
+  $('remove-label').hidden = true;
+  $('tilt').value = level.tilt;
+  $('angle').value = 0;
+  $('a').value = $('b').value = '';
+  $('a').readOnly = $('b').readOnly = false;
+  $('error').hidden = true;
+  $('feedback').replaceChildren();
+  $('level-hint').hidden = false;
+  $('submit').textContent = 'Check';
+  showStatus();
+  computeHeights();
+  draw();
+}
+
+function startRound() {
+  level = LEVELS.find(({ id }) => id === document.querySelector('[name=level]:checked').value);
+  number = score = 0;
+  $('b-label').hidden = !level.irregularity;
+  $('level-hint').textContent = level.hint;
+  nextPicture();
+}
+
+function element(name, text, id) {
+  const node = document.createElement(name);
+  node.textContent = text;
+  if (id) node.id = id;
+  return node;
+}
+
+function check() {
+  const rows = [['Power A', $('a').valueAsNumber, surface.power]];
+  if (level.irregularity) rows.push(['Irregularity B', $('b').valueAsNumber, surface.irregularity]);
+  const valid = rows.every(([, guess]) => guess >= 0);
+  $('error').hidden = valid;
+  if (!valid) {
+    $('error').textContent = level.irregularity ? 'Enter both values as zero or more.' : 'Enter the power as zero or more.';
+    return;
+  }
+
+  answered = true;
+  $('a').readOnly = $('b').readOnly = true;
+  const table = document.createElement('table');
+  const head = table.createTHead().insertRow();
+  for (const text of ['', 'You', 'True', 'Marks']) head.append(element('th', text));
+  const body = table.createTBody();
+  let total = 0;
+  for (const [name, guess, truth] of rows) {
+    const earned = marks(guess, truth, level.tolerance, 100 / rows.length);
+    total += earned;
+    const row = body.insertRow();
+    row.append(element('th', name));
+    for (const value of [+guess.toFixed(2), truth, earned]) row.insertCell().textContent = value;
+  }
+  score += total;
+
+  const verdict = total === 100 ? 'Spot on' : total >= 60 ? 'Close' : 'Not this time';
+  const parts = [element('p', `${verdict}: ${total} out of 100`, 'verdict'), table, element('p', explain())];
+  if (number === ROUND) {
+    const best = readBest();
+    const record = score > best ? (best ? ' That is your best round yet.' : '') : ` Your best is ${best}.`;
+    if (score > best) saveBest(score);
+    parts.push(element('p', `Round finished with ${score} out of ${ROUND * 100}.${record}`));
+  }
+  $('feedback').replaceChildren(...parts);
+  $('remove-label').hidden = surface.shape === 'sphere';
+  $('level-hint').hidden = true;
+  $('submit').textContent = number === ROUND ? 'Play again' : 'Next picture';
+  showStatus();
+  drawOverlay();
+}
+
+$('form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!answered) return check();
+  if (number === ROUND) startRound(); else nextPicture();
+  if (matchMedia('(pointer: fine)').matches) $('a').focus({ preventScroll: true });
+});
+$('levels').addEventListener('change', startRound);
+$('tilt').addEventListener('input', draw);
+$('angle').addEventListener('input', draw);
+$('remove').addEventListener('change', () => {
+  // Straight fringes need some tilt before they show what is left.
+  if ($('remove').checked && $('tilt').valueAsNumber < 6) $('tilt').value = 8;
+  computeHeights();
+  draw();
+});
+
+// Measuring lines
+const pointAt = event => {
+  const box = $('overlay').getBoundingClientRect();
+  const scale = v => Math.min(SIZE, Math.max(0, v * SIZE));
+  return [scale((event.clientX - box.left) / box.width), scale((event.clientY - box.top) / box.height)];
+};
+let dragging = false;
+$('overlay').addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button) return;
+  const [x, y] = pointAt(event);
+  lines = [...lines.slice(-1), { x1: x, y1: y, x2: x, y2: y }];
+  dragging = true;
+  $('overlay').setPointerCapture(event.pointerId);
+});
+$('overlay').addEventListener('pointermove', event => {
+  if (!dragging) return;
+  [lines.at(-1).x2, lines.at(-1).y2] = pointAt(event);
+  drawOverlay();
+});
+const endDrag = () => {
+  if (!dragging) return;
+  dragging = false;
+  lines = lines.filter(({ x1, y1, x2, y2 }) => Math.hypot(x2 - x1, y2 - y1) > 3); // ignore plain clicks
+  drawOverlay();
+};
+$('overlay').addEventListener('pointerup', endDrag);
+$('overlay').addEventListener('pointercancel', endDrag);
+
+LEVELS.forEach(({ id, name }, i) => {
+  const label = document.createElement('label');
+  label.className = 'choice';
+  const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'level', value: id, defaultChecked: i === 0 });
+  input.autocomplete = 'off';
+  label.append(input, name);
+  $('levels').append(label);
+});
+startRound();
+</script>
+</body>
+</html>

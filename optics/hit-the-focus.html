@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hit the focus</title>
+<meta name="description" content="A game: slide and flip real lenses along a bench to get the smallest spot on the sensor.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --on-heading: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --on-heading: #181b22;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 18px; font-weight: 600; color: var(--heading); }
+  h3 { font-size: 15px; font-weight: 600; color: var(--heading); margin-bottom: 8px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  #intro { margin: 4px 0 12px; color: var(--muted); }
+  #bench { display: block; width: 100%; border-radius: 8px; background: #11141c; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .part { cursor: grab; outline: none; }
+  .part .glass { fill: #8fc7ff; fill-opacity: .22; stroke: #a9d4ff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  .part .flint { fill-opacity: .42; }
+  .part .pad { fill: transparent; }
+  .part text { fill: #c9d2e3; font-size: 4.5px; font-weight: 600; text-anchor: middle; }
+  .part.selected .glass { stroke: #ffc107; stroke-width: 2; }
+  .part.selected text { fill: #ffc107; }
+  .part:focus-visible .pad { stroke: #ffc107; stroke-width: 2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+  .part.fixed { cursor: default; }
+  .dragging, .dragging .part { cursor: grabbing; }
+  .status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 40px; margin-top: 12px; font-variant-numeric: tabular-nums; }
+  .status strong { font-size: 18px; color: var(--heading); }
+  .stars { letter-spacing: 2px; }
+  .lower { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 24px; margin-top: 16px; }
+  button {
+    min-height: 40px; padding: 0 12px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  button:hover { background: var(--surface-2); }
+  button.primary { color: var(--on-heading); background: var(--heading); border-color: var(--heading); font-weight: 600; }
+  button:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  #lenses { display: grid; gap: 8px; }
+  #lenses button { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; color: var(--text); font-variant-numeric: tabular-nums; }
+  #lenses button span { white-space: nowrap; color: var(--muted); }
+  #lenses [aria-pressed=true] { background: var(--surface-2); border-color: var(--heading); box-shadow: inset 0 0 0 1px var(--heading); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .row button { font-variant-numeric: tabular-nums; }
+  #spot { display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; background: #11141c; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .levels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; }
+  .levels button { min-height: 52px; padding: 4px 0; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .levels small { display: block; font-size: 12px; letter-spacing: 1px; }
+  .levels [aria-current] { color: var(--on-heading); background: var(--heading); border-color: var(--heading); }
+  main ul { padding-left: 20px; margin-top: 8px; }
+  li + li { margin-top: 6px; }
+  @media (max-width: 640px) {
+    section { padding: 14px; }
+    .lower { grid-template-columns: minmax(0, 1fr); }
+    .levels { grid-template-columns: repeat(4, 1fr); }
+    .part text { font-size: 7px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html">Optics tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html" aria-current="true">Games</a>
+  </nav>
+  <h1>Hit the focus</h1>
+  <p>Slide and flip the lenses to get the smallest spot on the sensor</p>
+</div></header>
+
+<main>
+  <section>
+    <h2 id="title"></h2>
+    <p id="intro"></p>
+    <svg id="bench" role="group" aria-label="Optical bench"></svg>
+    <div class="status">
+      <p><strong id="size"></strong> <span class="stars" id="stars" role="img"></span></p>
+      <p id="message" role="status"></p>
+    </div>
+    <div class="lower">
+      <div>
+        <h3>Lenses</h3>
+        <div id="lenses"></div>
+        <div class="row" id="moves">
+          <button type="button" data-by="-10" aria-label="Move left 1 mm">−1</button>
+          <button type="button" data-by="-1" aria-label="Move left 0.1 mm">−0.1</button>
+          <button type="button" data-by="1" aria-label="Move right 0.1 mm">+0.1</button>
+          <button type="button" data-by="10" aria-label="Move right 1 mm">+1</button>
+          <button type="button" id="flip">Flip</button>
+        </div>
+        <p class="hint">Positions are in mm. On a keyboard, use the arrow keys to move the chosen lens, Shift for 1 mm steps and F to flip it.</p>
+        <div class="row">
+          <button type="button" id="restart">Restart</button>
+          <button type="button" id="show">Show best layout</button>
+          <button type="button" id="next" class="primary" hidden>Next level</button>
+        </div>
+      </div>
+      <div>
+        <h3>Spot on the sensor</h3>
+        <canvas id="spot" width="480" height="480" role="img" aria-label="Spot diagram"></canvas>
+        <p class="hint" id="scale"></p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Levels</h2>
+    <div class="levels" id="levels"></div>
+    <p class="hint">Play them in any order. Your best spots are remembered in this browser.</p>
+  </section>
+
+  <section>
+    <h2>How it is scored</h2>
+    <ul>
+      <li>The score is the RMS spot radius in micrometres (µm), so smaller is better. It only counts when all the light reaches the sensor.</li>
+      <li>Three stars means within 10% of the best layout we found by computer search. Two stars is within 1.5 times it, and one star is within 5 times.</li>
+      <li>Every ray is traced through the real lens surfaces, so you see true spherical and colour errors. Diffraction and reflections are left out.</li>
+      <li>One-colour levels use 546.1 nm light. Three-colour levels use 486.1, 587.6 and 656.3 nm.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+'use strict';
+// Sellmeier coefficients: n² = 1 + Σ B·λ² / (λ² − C), λ in µm, relative to air.
+const GLASSES = {
+  'N-BK7': [[1.03961212, 0.00600069867], [0.231792344, 0.0200179144], [1.01046945, 103.560653]],
+  'N-SF5': [[1.52481889, 0.011254756], [0.187085527, 0.0588995392], [1.42729015, 129.141675]],
+  'N-SF11': [[1.73759695, 0.013188707], [0.313747346, 0.0623068142], [1.89878101, 155.23629]],
+};
+function glassIndex(name, nm) {
+  const w2 = (nm / 1000) ** 2;
+  return Math.sqrt(GLASSES[name].reduce((sum, [b, c]) => sum + b * w2 / (w2 - c), 1));
+}
+
+// A part is { name, radii, thick, glass, diameter }: n + 1 radii (0 is flat), n thicknesses, n glasses.
+// A radius is positive when its centre of curvature is to the right.
+const sag = (R, y) => R ? y * y / (R * (1 + Math.sqrt(1 - y * y / (R * R)))) : 0;
+const flipped = part => ({ ...part, radii: part.radii.map(r => -r).reverse(), thick: [...part.thick].reverse(), glass: [...part.glass].reverse() });
+const lengthOf = part => part.thick.reduce((a, b) => a + b, 0);
+
+// How far the glass reaches either side of the part's centre.
+function extent(part) {
+  const h = part.diameter / 2, half = lengthOf(part) / 2;
+  return [-half + Math.min(0, sag(part.radii[0], h)), half + Math.max(0, sag(part.radii.at(-1), h))];
+}
+
+// Follows one ray, in a plane holding the axis, through parts sorted from left to right.
+// `placed` is [{ part, x }], with x the centre of the part. Returns the points it passes and whether it reached the sensor.
+function traceRay(placed, y, slopeAngle, nm, bench) {
+  let x = 0, dx = Math.cos(slopeAngle), dy = Math.sin(slopeAngle), n = 1;
+  const points = [[x, y]];
+  for (const { part, x: centre } of placed) {
+    let vertex = centre - lengthOf(part) / 2;
+    for (let i = 0; i < part.radii.length; i++) {
+      const R = part.radii[i], h = part.diameter / 2;
+      if (dx <= 0) return { points, y: NaN };
+      const px = x - vertex;
+      let t = -px / dx;
+      if (R) {
+        // Start from the vertex plane, then solve x² + y² − 2Rx = 0 for the crossing nearest to it.
+        const y0 = y + t * dy, b = y0 * dy - R * dx, disc = b * b - y0 * y0;
+        if (disc < 0) return { points: [...points, [vertex, y0]], y: NaN };
+        t += b < 0 ? y0 * y0 / (-b + Math.sqrt(disc)) : -y0 * y0 / (b + Math.sqrt(disc));
+      }
+      x += t * dx; y += t * dy;
+      points.push([x, y]);
+      if (Math.abs(y) > h) return { points, y: NaN }; // hits the lens mount
+      const next = i < part.glass.length ? glassIndex(part.glass[i], nm) : 1;
+      let nx = 1, ny = 0;
+      if (R) { nx = (R - (x - vertex)) / R; ny = -y / R; }
+      const ratio = n / next, cos = dx * nx + dy * ny, k = 1 - ratio * ratio * (1 - cos * cos);
+      if (k < 0) return { points, y: NaN }; // totally reflected
+      const f = Math.sqrt(k) - ratio * cos;
+      dx = ratio * dx + f * nx; dy = ratio * dy + f * ny;
+      n = next;
+      vertex += part.thick[i] ?? 0;
+    }
+  }
+  if (dx <= 0) return { points, y: NaN };
+  y += (bench.length - x) / dx * dy;
+  points.push([bench.length, y]);
+  return { points, y: Math.abs(y) > bench.sensor / 2 ? NaN : y };
+}
+
+const LINES = { green: [546.1], white: [486.1, 587.6, 656.3] };
+const RAYS = 24;
+
+// The ray that has a fraction u of the source's light inside it. Equal steps in u carry equal light.
+function startOf(source, u) {
+  return source.beam ? [source.beam / 2 * Math.sqrt(u), 0]
+    : [0, Math.acos(1 - u * (1 - Math.cos(source.cone / 2 * Math.PI / 180)))];
+}
+
+// Everything is symmetrical about the axis, so each ray stands for a ring of light on the sensor
+// and the RMS spot radius is the RMS of the ray heights. Result in µm, with the fraction of light that arrives.
+function spot(level, placed) {
+  const heights = [];
+  let sum = 0, landed = 0, total = 0;
+  for (const nm of LINES[level.light]) for (let i = 0; i < RAYS; i++) {
+    const { y } = traceRay(placed, ...startOf(level.source, (i + .5) / RAYS), nm, level);
+    total++;
+    if (Number.isNaN(y)) continue;
+    landed++; sum += y * y;
+    heights.push({ nm, y });
+  }
+  return { rms: landed === total ? Math.sqrt(sum / total) * 1000 : NaN, light: landed / total, heights };
+}
+
+// ---------- Where parts may go ----------
+const STEP = 10; // positions per mm
+const GAP = 0.5;
+// Stretches of the bench, as centre positions in tenths of a mm, that are open to a part.
+function openings(level, part, others) {
+  const [left, right] = extent(part);
+  const taken = [
+    ...others.map(({ part, x }) => { const [l, r] = extent(part); return [x + l - GAP, x + r + GAP]; }),
+    ...level.blocks.map(([a, b]) => [a, b]),
+  ].map(([a, b]) => [a - right, b - left]).sort((p, q) => p[0] - q[0]);
+  const open = [];
+  let from = 2 - left;
+  for (const [a, b] of [...taken, [level.length - 2 - right, Infinity]]) {
+    const lo = Math.ceil(from * STEP - 1e-6), hi = Math.floor(a * STEP + 1e-6);
+    if (hi >= lo) open.push([lo, hi]);
+    from = Math.max(from, b);
+  }
+  return open;
+}
+const placedParts = (level, state) => [
+  ...level.fixed.map(({ part, x }) => ({ part, x })),
+  ...level.parts.map((part, i) => ({ part: state[i].flip ? flipped(part) : part, x: state[i].x / STEP, i })),
+].sort((a, b) => a.x - b.x);
+const PARTS = {
+  biconvex50: { name: 'Biconvex, f = 50 mm', radii: [51.2, -51.2], thick: [5], glass: ['N-BK7'], diameter: 25 },
+  biconvex30: { name: 'Biconvex, f = 30 mm', radii: [30.2, -30.2], thick: [6.5], glass: ['N-BK7'], diameter: 25 },
+  planoconvex50: { name: 'Plano-convex, f = 50 mm', radii: [25.9, 0], thick: [5.5], glass: ['N-BK7'], diameter: 25 },
+  planoconvex75: { name: 'Plano-convex, f = 75 mm', radii: [38.9, 0], thick: [4.5], glass: ['N-BK7'], diameter: 25 },
+  planoconvex100: { name: 'Plano-convex, f = 100 mm', radii: [51.9, 0], thick: [4], glass: ['N-BK7'], diameter: 25 },
+  meniscus100: { name: 'Meniscus, f = 100 mm', radii: [30.3, 69], thick: [4], glass: ['N-BK7'], diameter: 25 },
+  planoconcave50: { name: 'Plano-concave, f = −50 mm', radii: [-25.9, 0], thick: [2.5], glass: ['N-BK7'], diameter: 25 },
+  biconcave100: { name: 'Biconcave, f = −100 mm', radii: [-104.6, 104.6], thick: [2.5], glass: ['N-BK7'], diameter: 25 },
+  flint100: { name: 'Flint plano-concave, f = −100 mm', radii: [-67.7, 0], thick: [2.5], glass: ['N-SF5'], diameter: 25 },
+  doublet75: { name: 'Achromatic doublet, f = 75 mm', radii: [46.5, -33.9, -95.5], thick: [7, 2.5], glass: ['N-BK7', 'N-SF5'], diameter: 25 },
+  window: { name: 'Window', radii: [0, 0], thick: [12], glass: ['N-BK7'], diameter: 25 },
+};
+const P = PARTS;
+// start and best are [position in tenths of a mm, flipped] for each part. best comes from solve.js.
+const LEVELS = [
+  { title: 'First light', start: [[300, 0]], best: [[697, 0]], length: 120, source: { beam: 12 }, light: 'green', parts: [P.biconvex50], intro: 'Drag the lens until the beam comes to its smallest spot on the sensor. Use the buttons for the last tenth of a millimetre.' },
+  { title: 'Which way round?', start: [[400, 1]], best: [[719, 0]], length: 120, source: { beam: 16 }, light: 'green', parts: [P.planoconvex50], intro: 'This lens has one flat side. Which side faces the beam makes a big difference.' },
+  { title: 'Point to point', start: [[1000, 0]], best: [[419, 0]], length: 150, source: { cone: 14 }, light: 'green', parts: [P.biconvex30], intro: 'The light now spreads from a point. There are two places that bring it to a focus, and one is much better.' },
+  { title: 'Relay', start: [[300, 0], [1100, 1]], best: [[303, 1], [371, 1]], length: 150, source: { cone: 18 }, light: 'green', parts: [P.planoconvex50, P.planoconvex50], intro: 'Two lenses can share the work: one starts to straighten the light and the other brings it to a focus.' },
+  { title: 'Share the bending', start: [[300, 1], [700, 1]], best: [[264, 0], [1016, 0]], length: 120, source: { beam: 20 }, light: 'green', parts: [P.planoconvex100, P.planoconvex75], intro: 'Two weak lenses bend the light more gently than one strong one.' },
+  { title: 'Mind the gap', start: [[200, 1], [500, 1]], best: [[600, 0], [1167, 0]], length: 130, source: { beam: 14 }, light: 'green', parts: [P.planoconvex75, P.planoconvex50], blocks: [[72, 112]], intro: 'No lens can stand in the hatched stretch.' },
+  { title: 'Through the window', start: [[300, 0], [900, 1]], best: [[446, 1], [509, 0]], length: 140, source: { cone: 16 }, light: 'green', parts: [P.planoconvex50, P.planoconvex75], fixed: [{ part: P.window, x: 125 }], intro: 'The thick window is fixed in place, and it moves the focus.' },
+  { title: 'Negative thinking', start: [[300, 1], [1000, 0]], best: [[667, 0], [722, 0]], length: 150, source: { beam: 14 }, light: 'green', parts: [P.planoconvex50, P.biconcave100], intro: 'A negative lens spreads the light, but it can also undo some of the error from the positive one.' },
+  { title: 'Three colours', start: [[300, 1]], best: [[551, 0]], length: 130, source: { beam: 20 }, light: 'white', parts: [P.doublet75], intro: 'Blue, yellow and red now arrive together. An achromatic doublet brings them to nearly the same focus.' },
+  { title: 'Crown and flint', start: [[300, 1], [1100, 1]], best: [[662, 0], [728, 0]], length: 150, source: { beam: 14 }, light: 'white', parts: [P.planoconvex50, P.flint100], intro: 'Glass bends blue more than red. A negative lens in a more dispersive glass can cancel the colour.' },
+  { title: 'Bent into shape', start: [[900, 1], [600, 1], [300, 0]], best: [[585, 0], [770, 0], [886, 0]], length: 120, source: { beam: 20 }, light: 'green', parts: [P.planoconvex75, P.meniscus100, P.biconcave100], intro: 'Three lenses, and the order matters.' },
+  { title: 'Full bench', start: [[300, 0], [700, 0], [1100, 1]], best: [[683, 0], [603, 1], [466, 1]], length: 160, source: { cone: 16 }, light: 'white', parts: [P.doublet75, P.planoconvex50, P.flint100], fixed: [{ part: P.window, x: 145 }], intro: 'Three lenses, three colours and a window. Good luck.' },
+].map(level => ({ sensor: 24, blocks: [], fixed: [], ...level }));
+
+// ---------- Game ----------
+const COLOURS = { 546.1: '#4ade80', 486.1: '#5aa2ff', 587.6: '#ffe14d', 656.3: '#ff5a5a' };
+const TOP = -22, FLOOR = 15; // bench drawing limits, mm
+const $ = id => document.getElementById(id);
+const bench = $('bench');
+const stateFrom = list => list.map(([x, flip]) => ({ x, flip: !!flip }));
+LEVELS.forEach(level => { level.target = spot(level, placedParts(level, stateFrom(level.best))).rms; });
+
+let number, level, state, selected, shown, drag = null;
+let records = {};
+try { records = JSON.parse(localStorage.getItem('hit-the-focus')) || {}; } catch { /* storage is blocked, so play without it */ }
+
+const starsFor = (level, rms) => [1.1, 1.5, 5].filter(k => rms <= level.target * k).length;
+const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+const microns = v => v < 100 ? v.toFixed(1) : v < 1000 ? v.toFixed(0) : (v / 1000).toFixed(2);
+const unit = v => v < 1000 ? 'µm' : 'mm';
+const shapeOf = i => state[i].flip ? flipped(level.parts[i]) : level.parts[i];
+const nameOf = i => String.fromCharCode(65 + i);
+
+function outline(part) {
+  const h = part.diameter / 2;
+  let vertex = -lengthOf(part) / 2;
+  const curve = (v, R) => Array.from({ length: 33 }, (_, k) => { const y = h * (k / 16 - 1); return [v + sag(R, y), y]; });
+  return part.glass.map((glass, i) => {
+    const points = [...curve(vertex, part.radii[i]), ...curve(vertex += part.thick[i], part.radii[i + 1]).reverse()];
+    return `<path class="glass ${glass === 'N-BK7' ? '' : 'flint'}" d="M${points.map(p => p.map(v => v.toFixed(3)).join(' ')).join('L')}Z"/>`;
+  }).join('');
+}
+function drawPart(g, part, label) {
+  const [l, r] = extent(part);
+  g.innerHTML = `<rect class="pad" x="${l - 1}" y="-13.5" width="${r - l + 2}" height="27"/>${outline(part)}<text y="-15">${label}</text>`;
+}
+
+function load(n) {
+  number = n;
+  level = LEVELS[n - 1];
+  state = stateFrom(level.start);
+  selected = 0; shown = false; drag = null;
+  const L = level.length, half = level.sensor / 2, start = level.source.beam;
+  let ticks = '';
+  for (let x = 0; x <= L; x += 10) ticks += `M${x} ${FLOOR}v${x % 50 ? 1.5 : 3}`;
+  bench.setAttribute('viewBox', `-6 ${TOP} ${L + 11} ${FLOOR + 5 - TOP}`);
+  bench.innerHTML = `<defs><pattern id="hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V3" stroke="#5b6680" stroke-width="1"/></pattern></defs>
+    <path d="${ticks}M0 ${FLOOR}H${L}" stroke="#5b6680" stroke-width="1" fill="none" vector-effect="non-scaling-stroke"/>
+    <path d="M0 0H${L}" stroke="#3b4359" stroke-width="1" stroke-dasharray="8 4" vector-effect="non-scaling-stroke"/>
+    ${level.blocks.map(([a, b]) => `<rect x="${a}" y="${TOP}" width="${b - a}" height="${FLOOR - TOP}" fill="url(#hatch)" opacity=".5"/>`).join('')}
+    <g id="rays" fill="none" pointer-events="none"></g>
+    ${start ? `<rect x="-5" y="${-start / 2 - 1.5}" width="5" height="${start + 3}" rx="1" fill="#5b6680"/>` : '<rect x="-5" y="-3" width="5" height="6" rx="1" fill="#5b6680"/><circle r="1" fill="#fff"/>'}
+    <rect x="${L}" y="${-half}" width="2" height="${level.sensor}" fill="#c9d2e3"/>
+    ${level.fixed.map((_, i) => `<g class="part fixed" id="fixed${i}"></g>`).join('')}
+    ${level.parts.map((_, i) => `<g class="part" id="part${i}" data-i="${i}" tabindex="0" role="button"></g>`).join('')}`;
+  level.fixed.forEach(({ part, x }, i) => { drawPart($('fixed' + i), part, 'Fixed'); $('fixed' + i).setAttribute('transform', `translate(${x})`); });
+  level.parts.forEach((_, i) => drawPart($('part' + i), shapeOf(i), nameOf(i)));
+  $('title').textContent = `Level ${n}: ${level.title}`;
+  $('intro').textContent = level.intro;
+  $('lenses').innerHTML = level.parts.map((p, i) => `<button type="button" data-i="${i}">${nameOf(i)}: ${p.name}<span></span></button>`).join('');
+  draw();
+  drawLevels();
+}
+
+function draw() {
+  const placed = placedParts(level, state);
+  const paths = {};
+  for (const nm of LINES[level.light]) for (let k = -4; k <= 4; k++) {
+    // Evenly spaced across the light, unlike the scoring rays, because it looks clearer.
+    const [y, angle] = startOf(level.source, (k / 4) ** 2 * .999), sign = Math.sign(k);
+    const { points } = traceRay(placed, y * sign, angle * sign, nm, level);
+    paths[nm] = (paths[nm] || '') + 'M' + points.map(p => p.map(v => v.toFixed(3)).join(' ')).join('L');
+  }
+  $('rays').innerHTML = Object.entries(paths).map(([nm, d]) => `<path d="${d}" stroke="${COLOURS[nm]}" stroke-width="1.3" opacity=".8" style="mix-blend-mode:screen" vector-effect="non-scaling-stroke"/>`).join('');
+  level.parts.forEach((p, i) => {
+    const g = $('part' + i), x = (state[i].x / STEP).toFixed(1);
+    g.setAttribute('transform', `translate(${x})`);
+    g.setAttribute('aria-label', `Lens ${nameOf(i)}, ${p.name}, at ${x} mm${state[i].flip ? ', flipped' : ''}`);
+    g.classList.toggle('selected', i === selected);
+    const button = $('lenses').children[i];
+    button.setAttribute('aria-pressed', i === selected);
+    button.lastChild.textContent = `${state[i].flip ? 'flipped, ' : ''}${x}`;
+  });
+
+  const result = spot(level, placed), ok = !Number.isNaN(result.rms);
+  const stars = ok ? starsFor(level, result.rms) : 0;
+  $('size').textContent = ok ? `${microns(result.rms)} ${unit(result.rms)}` : 'No score';
+  $('stars').textContent = starText(stars);
+  $('stars').setAttribute('aria-label', `${stars} of 3 stars`);
+  const best = records[number];
+  $('message').textContent = !ok ? `${Math.max(1, Math.round((1 - result.light) * 100))}% of the light misses a lens or the sensor.`
+    : shown ? 'This is the best layout we found. Restart to play it yourself.'
+    : best ? `Your best: ${microns(best)} ${unit(best)}` : 'Three stars is the goal.';
+  $('next').hidden = number === LEVELS.length || !(shown || best);
+  drawSpot(result.heights);
+}
+
+function drawSpot(heights) {
+  const canvas = $('spot'), c = canvas.getContext('2d'), size = canvas.width, mid = size / 2;
+  c.clearRect(0, 0, size, size);
+  const reach = Math.max(1e-3, ...heights.map(h => Math.abs(h.y))) * 1.05;
+  // Round the half-width up to 1, 2 or 5 times a power of ten.
+  const power = 10 ** Math.floor(Math.log10(reach)), half = power * [1, 2, 5, 10].find(k => k * power >= reach);
+  c.strokeStyle = '#3b4359'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(mid, 0); c.lineTo(mid, size); c.moveTo(0, mid); c.lineTo(size, mid); c.stroke();
+  c.globalAlpha = .75;
+  heights.forEach(({ nm, y }, k) => {
+    // Each ray stands for a ring of equal light, so every ring gets the same number of dots.
+    c.fillStyle = COLOURS[nm];
+    for (let i = 0; i < 24; i++) {
+      const a = (i + k * .382) / 24 * 2 * Math.PI, r = y / half * mid;
+      c.fillRect(mid + r * Math.cos(a) - 2, mid + r * Math.sin(a) - 2, 4, 4);
+    }
+  });
+  c.globalAlpha = 1;
+  const width = half * 2000;
+  $('scale').textContent = `This box is ${width >= 1000 ? width / 1000 : Math.round(width)} ${unit(width)} wide.`;
+}
+
+function drawLevels() {
+  $('levels').innerHTML = LEVELS.map((l, i) => {
+    const n = i + 1, stars = records[n] ? starsFor(l, records[n]) : 0;
+    return `<button type="button" data-level="${n}" ${n === number ? 'aria-current="true"' : ''} aria-label="Level ${n}, ${l.title}, ${stars} of 3 stars">${n}<small>${starText(stars)}</small></button>`;
+  }).join('');
+}
+
+// Called when a move is finished, so that sweeping past a good spot does not count.
+function record() {
+  const { rms } = spot(level, placedParts(level, state));
+  if (shown || !starsFor(level, rms) || rms >= (records[number] ?? Infinity)) return;
+  records[number] = rms;
+  try { localStorage.setItem('hit-the-focus', JSON.stringify(records)); } catch { /* storage is blocked */ }
+  draw();
+  drawLevels();
+}
+
+// Puts a lens at the free position nearest to `want`. With a direction, it only looks that way,
+// so a small step against a neighbour jumps to its other side.
+function place(i, want, direction = 0) {
+  const others = placedParts(level, state).filter(p => p.i !== i);
+  const from = state[i].x;
+  const options = openings(level, shapeOf(i), others)
+    .map(([a, b]) => Math.min(b, Math.max(a, want)))
+    .filter(x => !direction || (x - from) * direction > 0);
+  if (options.length) state[i].x = options.reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a);
+}
+function nudge(by) { place(selected, state[selected].x + by, Math.sign(by)); draw(); record(); }
+function flip() {
+  state[selected].flip = !state[selected].flip;
+  place(selected, state[selected].x);
+  drawPart($('part' + selected), shapeOf(selected), nameOf(selected));
+  draw(); record();
+}
+
+const benchX = e => new DOMPoint(e.clientX, e.clientY).matrixTransform(bench.getScreenCTM().inverse()).x * STEP;
+bench.addEventListener('pointerdown', e => {
+  const g = e.target.closest('[data-i]');
+  if (!g || !e.isPrimary || e.button) return;
+  selected = +g.dataset.i;
+  drag = { offset: state[selected].x - benchX(e), moved: false };
+  bench.setPointerCapture(e.pointerId);
+  bench.classList.add('dragging');
+  draw();
+});
+bench.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const before = state[selected].x;
+  place(selected, Math.round(benchX(e) + drag.offset));
+  if (state[selected].x !== before) { drag.moved = true; draw(); }
+});
+for (const type of ['pointerup', 'pointercancel']) bench.addEventListener(type, () => {
+  if (!drag) return;
+  const { moved } = drag;
+  drag = null;
+  bench.classList.remove('dragging');
+  if (moved) record();
+});
+bench.addEventListener('focusin', e => {
+  const g = e.target.closest('[data-i]');
+  if (g && !drag) { selected = +g.dataset.i; draw(); }
+});
+function keys(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (by) nudge(by * (e.shiftKey ? 10 : 1));
+  else if (e.key.toLowerCase() === 'f') flip();
+  else return;
+  e.preventDefault();
+}
+bench.addEventListener('keydown', keys);
+$('lenses').addEventListener('keydown', keys);
+$('lenses').addEventListener('click', e => {
+  const b = e.target.closest('[data-i]');
+  if (b) { selected = +b.dataset.i; draw(); }
+});
+$('moves').addEventListener('click', e => { if (e.target.dataset.by) nudge(+e.target.dataset.by); });
+$('flip').addEventListener('click', flip);
+$('restart').addEventListener('click', () => load(number));
+$('show').addEventListener('click', () => {
+  state = stateFrom(level.best);
+  shown = true;
+  level.parts.forEach((_, i) => drawPart($('part' + i), shapeOf(i), nameOf(i)));
+  draw();
+});
+function go(n) { load(n); $('title').scrollIntoView({ block: 'nearest' }); }
+$('next').addEventListener('click', () => go(number + 1));
+$('levels').addEventListener('click', e => { const b = e.target.closest('[data-level]'); if (b) go(+b.dataset.level); });
+
+load(LEVELS.findIndex((_, i) => !records[i + 1]) + 1 || 1);
+</script>
+</body>
+</html>

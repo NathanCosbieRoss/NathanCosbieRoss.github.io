@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roast dinner planner</title>
+<meta name="description" content="Pick your roast, sides and serving time to get a timed plan for the whole dinner.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2, legend { font-size: 16px; font-weight: 600; color: var(--heading); }
+  section, fieldset { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin: 0 0 16px; min-width: 0; }
+  legend { float: left; width: 100%; padding: 0; margin-bottom: 12px; }
+  legend + * { clear: both; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips label {
+    display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px 6px 11px;
+    border: 1px solid var(--field); border-radius: 5px; cursor: pointer;
+  }
+  .chips label:hover { background: var(--surface-2); }
+  .chips label:has(:checked) { background: var(--surface-2); border-color: var(--heading); box-shadow: inset 0 0 0 1px var(--heading); }
+  .chips label:has(:focus-visible) { outline: 2px solid var(--heading); outline-offset: 2px; }
+  .chips input { width: 17px; height: 17px; margin: 0; accent-color: var(--brand); outline: none; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .chips + .grid { margin-top: 16px; }
+  .grid label { display: block; font-size: 13px; color: var(--muted); }
+  .grid input, .grid select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  .grid input:focus-visible, .grid select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .message { color: var(--error); font-weight: 500; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin: 14px 0; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  .notes { padding-left: 20px; margin-bottom: 14px; }
+  .plan-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .plan-head h2 { flex: 1 1 200px; }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  button:hover { background: var(--surface-2); }
+  #plan { list-style: none; padding: 0; }
+  #plan > li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+  #plan .day { display: block; padding: 14px 0 6px; font-weight: 600; color: var(--heading); }
+  #plan time { padding: 6px 0; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  #plan .next { background: var(--surface-2); box-shadow: 0 0 0 1px var(--heading); border-radius: 6px; padding-left: 10px; margin-left: -10px; border-top-color: transparent; }
+  .tag { grid-column: 2; font-size: 13px; font-weight: 600; color: var(--heading); }
+  .step { display: flex; gap: 12px; padding: 6px 0; cursor: pointer; }
+  .step input { flex: none; width: 19px; height: 19px; margin: 2px 0 0; accent-color: var(--brand); }
+  .step:has(:checked) span { color: var(--muted); text-decoration: line-through; }
+  footer { font-size: 13px; color: var(--muted); }
+  footer p + p { margin-top: 8px; }
+  footer a { color: var(--heading); }
+  @media (max-width: 480px) { #plan > li { grid-template-columns: 52px minmax(0, 1fr); } section, fieldset { padding: 16px; } }
+  @media print {
+    :root { color-scheme: light; --bg: #fff; --surface: #fff; --surface-2: #fff; --border: #bbb; --text: #000; --muted: #333; --heading: #000; }
+    form, .menu, button, .tag, header p { display: none !important; }
+    header { background: none; color: #000; border: 0; }
+    header div, main { padding: 0; }
+    section { border: 0; padding: 8px 0; }
+    #plan > li { break-inside: avoid; padding: 2px 0; }
+    #plan .next { box-shadow: none; margin: 0; padding-left: 0; border-top-color: var(--border); }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Tools</a>
+  </nav>
+  <h1>Roast dinner planner</h1>
+  <p>Choose what you're cooking and when you want to eat, then follow the plan</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <fieldset>
+      <legend>Roast</legend>
+      <div class="chips" id="meats"></div>
+      <div class="grid" id="meat-options">
+        <label>Weight<input id="weight" type="number" step="any" min="0" inputmode="decimal"></label>
+        <label>Unit<select id="unit"><option value="kg">Kilograms</option><option value="lb">Pounds</option></select></label>
+        <label id="done-label">How you like it<select id="done"></select></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Vegetables</legend>
+      <div class="chips" id="veg"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Extras</legend>
+      <div class="chips" id="extras"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Serving time and oven</legend>
+      <div class="grid">
+        <label>Serve at<input id="serve" type="time" required></label>
+        <label>Oven<select id="oven"><option value="fan">Fan (°C)</option><option value="conv">Conventional (°C)</option><option value="gas">Gas mark</option></select></label>
+      </div>
+    </fieldset>
+  </form>
+
+  <section>
+    <div class="plan-head">
+      <h2>Your plan</h2>
+      <button type="button" id="clear">Clear ticks</button>
+      <button type="button" id="print">Print</button>
+    </div>
+    <p id="message" class="message" role="status"></p>
+    <div id="output">
+      <dl class="results" id="summary"></dl>
+      <ul class="notes" id="notes"></ul>
+      <ol id="plan"></ol>
+    </div>
+  </section>
+
+  <footer>
+    <p>Times are a guide, because ovens and joints vary. If the label on your meat gives different instructions, follow those. Poultry, pork and rolled joints must be cooked right through: the thickest part should reach 70°C and stay there for 2 minutes, or reach 75°C for 30 seconds, with clear juices and no pink meat.</p>
+    <p>Roasting times are based on guidance from <a href="https://www.gov.uk/government/publications/christmas-food-hygiene/christmas-food-hygiene">GOV.UK</a> (turkey), <a href="https://www.simplybeefandlamb.co.uk/how-to-guides/cooking/beef/roast/">Simply Beef and Lamb</a> and <a href="https://orders.booths.co.uk/cooking-your-meat">Booths</a> (chicken and pork). Your choices and ticks are saved only in this browser.</p>
+  </footer>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const LB = 0.45359237;
+
+// Minutes in the oven for a weight in kg. per450 matches the published "minutes per 450 g, plus extra".
+const per450 = (rate, extra) => kg => kg / 0.45 * rate + extra;
+const MEATS = {
+  chicken: { name: 'Chicken', kg: 1.6, rest: 40, minutes: per450(20, 20) },
+  turkey: {
+    name: 'Turkey', kg: 5, rest: 60,
+    // The published bands step down at 4.5 and 6.5 kg, so never let a heavier bird get less time than a lighter one.
+    minutes: kg => kg < 4.5 ? 45 * kg + 20 : kg <= 6.5 ? Math.max(222.5, 40 * kg) : Math.max(260, 35 * kg)
+  },
+  beef: {
+    name: 'Beef', kg: 1.5, rest: 40,
+    done: { rare: ['Rare', per450(20, 20), 60], medium: ['Medium', per450(25, 25), 70], well: ['Well done', per450(30, 30), 80] }
+  },
+  lamb: {
+    name: 'Lamb', kg: 2, rest: 40,
+    done: { medium: ['Medium', per450(25, 25), 70], well: ['Well done', per450(30, 30), 80] }
+  },
+  pork: { name: 'Pork', kg: 2, rest: 40, hotStart: true, minutes: kg => kg / 0.5 * 35 + 35 },
+  none: { name: 'No meat' }
+};
+
+// Steps are [minutes before serving, instruction]. oven = [in, out] and hob = true drive the oven and hob notes.
+const VEG = {
+  roastPotatoes: { name: 'Roast potatoes', on: true, oven: [90, 5], steps: [
+    [110, 'Peel the potatoes and cut them into even chunks. Put them in a pan of cold salted water and bring to the boil.'],
+    [90, 'Turn the potatoes down to a simmer for about 10 minutes. Put a roasting tin with a layer of oil or fat in the oven to heat.'],
+    [80, 'Drain the potatoes, let them steam dry, then shake them in the pan to rough up the edges.'],
+    [75, 'Carefully tip the potatoes into the hot oil, turn to coat, and put them in the oven.'],
+    [40, 'Turn the potatoes.'],
+    [5, 'Take the potatoes out once they are crisp and golden.']] },
+  roastParsnips: { name: 'Roast parsnips', oven: [50, 5], steps: [
+    [65, 'Peel the parsnips and cut them lengthways into batons.'],
+    [50, 'Toss the parsnips in oil on a tray and put them in the oven.'],
+    [25, 'Turn the parsnips.'],
+    [5, 'Take the parsnips out.']] },
+  roastCarrots: { name: 'Roast carrots', on: true, oven: [50, 5], steps: [
+    [65, 'Peel the carrots and cut them into batons.'],
+    [50, 'Toss the carrots in oil on a tray and put them in the oven.'],
+    [25, 'Turn the carrots.'],
+    [5, 'Take the carrots out.']] },
+  cauliflowerCheese: { name: 'Cauliflower cheese', oven: [35, 5], steps: [
+    [70, 'Cut the cauliflower into florets and boil for 5 minutes, then drain well.'],
+    [60, 'Make a cheese sauce. Pour it over the cauliflower in an ovenproof dish and top with more cheese.'],
+    [35, 'Put the cauliflower cheese in the oven.'],
+    [5, 'Take the cauliflower cheese out once it is golden and bubbling.']] },
+  boiledCarrots: { name: 'Boiled carrots', hob: true, steps: [
+    [35, 'Peel and slice the carrots.'], [17, 'Put the carrots in boiling water.'], [5, 'Drain the carrots.']] },
+  swede: { name: 'Mashed swede', hob: true, steps: [
+    [60, 'Peel the swede and cut it into small cubes.'], [45, 'Put the swede in boiling water and simmer until soft.'],
+    [15, 'Drain the swede, mash with butter and pepper, and keep it warm with a lid on.']] },
+  sprouts: { name: 'Sprouts', hob: true, on: true, steps: [
+    [40, 'Trim the sprouts.'], [13, 'Put the sprouts in boiling water.'], [5, 'Drain the sprouts.']] },
+  runnerBeans: { name: 'Runner beans', hob: true, steps: [
+    [30, 'String and slice the runner beans.'], [11, 'Put the runner beans in boiling water.'], [5, 'Drain the runner beans.']] },
+  broadBeans: { name: 'Broad beans', hob: true, steps: [
+    [35, 'Pod the broad beans, unless they are frozen.'], [10, 'Put the broad beans in boiling water.'], [5, 'Drain the broad beans.']] },
+  broccoli: { name: 'Broccoli', hob: true, steps: [
+    [30, 'Cut the broccoli into florets.'], [10, 'Put the broccoli in boiling water.'], [5, 'Drain the broccoli.']] },
+  peas: { name: 'Peas (frozen)', hob: true, steps: [
+    [9, 'Put the peas in boiling water.'], [5, 'Drain the peas.']] }
+};
+const EXTRAS = {
+  pigsMini: { name: 'Pigs in blankets (mini)', oven: [35, 5], steps: [
+    [35, 'Put the mini pigs in blankets in the oven.'],
+    [5, 'Take the pigs in blankets out. Check one is cooked through, with no pink meat.']] },
+  pigsFull: { name: 'Pigs in blankets (full size)', oven: [45, 5], steps: [
+    [45, 'Put the full-size pigs in blankets in the oven.'],
+    [25, 'Turn the full-size pigs in blankets.'],
+    [5, 'Take the full-size pigs in blankets out. Check one is cooked through, with no pink meat.']] },
+  yorkiesFrozen: { name: 'Yorkshire puddings (frozen)', oven: [10, 4], steps: [
+    [10, 'Put the frozen Yorkshire puddings in the oven.'], [4, 'Take the Yorkshire puddings out.']] },
+  yorkiesBatter: { name: 'Yorkshire puddings (batter)', hot: true, oven: [35, 3], steps: [
+    [75, 'Whisk the Yorkshire pudding batter and leave it to stand.'],
+    [35, 'Put a little oil in each hole of a muffin tin and heat it in the oven.'],
+    [25, 'Quickly pour the batter into the hot oil and return the tin to the oven. Keep the door shut for the next 20 minutes.'],
+    [3, 'Take the Yorkshire puddings out.']] },
+  stuffingHome: { name: 'Stuffing balls (home-made)', oven: [35, 5], steps: [
+    [100, 'Make the stuffing. Let any fried onion cool before you mix it with raw sausage meat.'],
+    [45, 'Roll the home-made stuffing into balls and put them on an oiled tray.'],
+    [35, 'Put the home-made stuffing in the oven.'],
+    [5, 'Take the home-made stuffing out. If it contains meat, check it is cooked right through.']] },
+  stuffingPacket: { name: 'Stuffing balls (packet)', on: true, oven: [35, 5], steps: [
+    [55, 'Mix the packet stuffing with boiling water and leave it to stand.'],
+    [40, 'Roll the packet stuffing into balls and put them on an oiled tray.'],
+    [35, 'Put the packet stuffing in the oven.'],
+    [5, 'Take the packet stuffing out.']] },
+  gravyJuices: { name: 'Gravy (from the meat juices)', needsMeat: true, hob: true, steps: [
+    [30, 'Spoon most of the fat from the meat tin. Stir in a spoonful of flour over a low heat, then whisk in hot stock and simmer until it thickens.'],
+    [7, 'Reheat the gravy until it is bubbling. Add any juices from the rested meat.']] },
+  gravyGranules: { name: 'Gravy (from granules)', on: true, steps: [
+    [6, 'Make the gravy with boiling water.']] }
+};
+
+const TEMPS = { 180: { conv: '180°C', fan: '160°C fan', gas: 'gas mark 4' }, 200: { conv: '200°C', fan: '180°C fan', gas: 'gas mark 6' }, 220: { conv: '220°C', fan: '200°C fan', gas: 'gas mark 7' } };
+
+function makePlan(c) {
+  const steps = [], notes = [];
+  const add = (before, id, text) => steps.push({ before, id, text });
+  const meat = c.meat === 'none' ? null : MEATS[c.meat];
+  const temp = t => TEMPS[t][c.oven];
+  const picked = Object.entries({ ...VEG, ...EXTRAS }).filter(([id, d]) => c.dishes.includes(id) && (meat || !d.needsMeat));
+  const ovenDishes = picked.filter(([, d]) => d.oven);
+  const hot = picked.some(([, d]) => d.hot);
+  const sideTemp = hot ? 220 : 200;
+  let cook = 0, out = 0, into = 0;
+
+  if (meat) {
+    const done = meat.done && meat.done[c.done];
+    const low = meat.name.toLowerCase();
+    cook = Math.ceil((done ? done[1] : meat.minutes)(c.kg) / 5 - 1e-9) * 5;
+    out = meat.rest;
+    into = out + cook;
+    const poultry = c.meat === 'chicken' || c.meat === 'turkey';
+    if (!poultry) add(into + 30, 'fridge', `Take the ${low} out of the fridge.` + (c.meat === 'pork' ? ' Pat the skin dry, and check that it is scored.' : ''));
+    add(into, 'meat-in', {
+      chicken: 'Rub the chicken with oil or butter, season it, and put it in the oven in a roasting tin.',
+      turkey: 'Rub the turkey with butter, season it, cover it loosely with foil, and put it in the oven in a large roasting tin.',
+      beef: 'Put the beef in the oven in a roasting tin.',
+      lamb: 'Put the lamb in the oven in a roasting tin.',
+      pork: 'Rub the pork skin with oil and salt, and put the joint in the oven in a roasting tin.'
+    }[c.meat]);
+    if (done) add(into + 10, 'brown', `Season the ${low} and brown it all over in a hot pan.`);
+    if (meat.hotStart) add(into - 30, 'meat-down', `Turn the oven down to ${temp(180)}.`);
+    if (c.meat === 'turkey') add(out + 40, 'foil', 'Take the foil off the turkey so the skin browns.');
+    add(out + 15, 'check', done
+      ? `Start checking the ${low}. For ${done[0].toLowerCase()}, the middle should be about ${done[2]}°C by the time it comes out.`
+      : `Start checking the ${low}. The thickest part needs to reach 70°C for 2 minutes, with clear juices and no pink meat.`);
+    add(out, 'meat-out', `Take the ${low} out${done ? '' : ' once it is cooked through'}. Cover it loosely with foil and leave it to rest.`);
+    add(10, 'carve', `Carve the ${low}.`);
+    if (c.meat === 'turkey') {
+      const lo = Math.max(1, Math.ceil(c.kg * 10 / 24)), hi = Math.max(1, Math.ceil(c.kg * 12 / 24));
+      notes.push(`If your turkey is frozen, allow ${lo === hi ? `about ${hi} day${hi > 1 ? 's' : ''}` : `${lo} to ${hi} days`} to thaw it in the fridge.`);
+    } else notes.push(`If your ${low} is frozen, make sure it is fully thawed before you start.`);
+    if (c.meat === 'beef' && c.done !== 'well' || c.meat === 'lamb' && c.done === 'medium')
+      notes.push('Only serve whole joints pink. Cook a rolled or boned and stuffed joint until it is well done.');
+  }
+
+  for (const [id, d] of picked) d.steps.forEach(([before, text], i) => add(before, `${id}-${i}`, text));
+
+  // One oven: the meat sets the temperature until it comes out, then the sides do.
+  const firstIn = Math.max(into, ...ovenDishes.map(([, d]) => d.oven[0]), 0);
+  if (firstIn) {
+    const first = meat ? (meat.hotStart ? 220 : 180) : 200;
+    add(firstIn + 20, 'preheat', `Heat the oven to ${temp(first)}.`);
+    if (meat && ovenDishes.length) add(out, 'oven-up', `Turn the oven up to ${temp(sideTemp)} for everything else.`);
+    if (!meat && hot) add(40, 'oven-up', `Turn the oven up to ${temp(220)}.`);
+  }
+  const hob = picked.filter(([, d]) => d.hob);
+  const boiling = hob.filter(([, d]) => d.steps.some(([t, text]) => t < 22 && text.includes('boiling water')));
+  if (boiling.length) add(22, 'boil', 'Put pans of salted water on to boil for the vegetables.');
+  const together = Math.max(0, ...[10, 30, 35].map(t => ovenDishes.filter(([, d]) => d.oven[0] >= t && d.oven[1] < t).length));
+  if (together > 4) notes.push(`${together} dishes share the oven near the end. Check they fit, and swap the shelves over halfway if you can.`);
+  if (hob.length > 4) notes.push(`${hob.length} dishes need the hob near the end. Steam some vegetables above others, or cook some in the microwave.`);
+
+  if (steps.length) {
+    add(20, 'table', 'Lay the table and put the plates somewhere to warm.');
+    add(0, 'serve', 'Serve!');
+  }
+  steps.sort((a, b) => b.before - a.before);
+  return { steps, notes, cook, out, into };
+}
+
+const DAY = 1440;
+const clock = m => { m = ((m % DAY) + DAY) % DAY; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const span = m => [Math.floor(m / 60) && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ');
+
+function chips(box, type, name, items, checked) {
+  for (const [id, d] of Object.entries(items)) {
+    const label = document.createElement('label'), input = document.createElement('input');
+    input.type = type; input.name = name; input.value = id; input.checked = checked(id, d);
+    label.append(input, d.name);
+    box.append(label);
+  }
+}
+
+const KEY = 'roast-dinner';
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const state = {
+  meat: MEATS[saved.meat] ? saved.meat : 'chicken',
+  kg: Object.fromEntries(Object.entries(MEATS).map(([id, m]) => [id, saved.kg && saved.kg[id] > 0 ? saved.kg[id] : m.kg])),
+  done: { beef: 'medium', lamb: 'medium', ...saved.done },
+  dishes: Array.isArray(saved.dishes) ? saved.dishes : Object.entries({ ...VEG, ...EXTRAS }).filter(([, d]) => d.on).map(([id]) => id),
+  unit: saved.unit === 'lb' ? 'lb' : 'kg',
+  oven: ['fan', 'conv', 'gas'].includes(saved.oven) ? saved.oven : 'fan',
+  serve: /^\d\d:\d\d$/.test(saved.serve) ? saved.serve : '16:00',
+  // Ticks are for one dinner, so drop them after 18 hours.
+  ticks: Array.isArray(saved.ticks) && Date.now() - saved.tickedAt < 18 * 3600e3 ? saved.ticks : [],
+  tickedAt: saved.tickedAt || 0
+};
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+
+chips($('meats'), 'radio', 'meat', MEATS, id => id === state.meat);
+chips($('veg'), 'checkbox', 'dish', VEG, id => state.dishes.includes(id));
+chips($('extras'), 'checkbox', 'dish', EXTRAS, id => state.dishes.includes(id));
+$('unit').value = state.unit; $('oven').value = state.oven; $('serve').value = state.serve;
+
+function showMeat() {
+  const m = MEATS[state.meat];
+  $('meat-options').hidden = state.meat === 'none';
+  $('weight').value = m.kg ? +(state.kg[state.meat] / (state.unit === 'lb' ? LB : 1)).toFixed(2) : '';
+  $('done-label').hidden = !m.done;
+  if (m.done) {
+    $('done').replaceChildren(...Object.entries(m.done).map(([id, d]) => new Option(d[0], id)));
+    if (!m.done[state.done[state.meat]]) state.done[state.meat] = 'medium';
+    $('done').value = state.done[state.meat];
+  }
+  const juices = document.querySelector('[value=gravyJuices]');
+  juices.disabled = state.meat === 'none';
+  juices.parentElement.hidden = juices.disabled;
+}
+
+let shown = null;
+function update() {
+  const kg = state.kg[state.meat];
+  let error = '';
+  if (state.meat !== 'none') {
+    const typed = parseFloat($('weight').value);
+    if (!(typed > 0)) error = 'Enter the weight of the meat.';
+    else if (kg < 0.5 || kg > 12) error = state.unit === 'lb' ? 'Enter a weight between 1.1 and 26.4 lb.' : 'Enter a weight between 0.5 and 12 kg.';
+  }
+  if (!$('serve').value) error = 'Enter a serving time.';
+  const plan = error ? null : makePlan({ meat: state.meat, kg, done: state.done[state.meat], dishes: state.dishes, oven: state.oven });
+  if (plan && !plan.steps.length) error = 'Choose something to cook.';
+  $('message').textContent = error;
+  $('output').hidden = !!error;
+  $('print').disabled = $('clear').disabled = !!error;
+  shown = null;
+  if (error) return;
+
+  const [h, m] = state.serve.split(':').map(Number), serve = h * 60 + m;
+  const cells = [['Start', clock(serve - plan.steps[0].before)]];
+  if (plan.cook) cells.push(['Meat in', clock(serve - plan.into)], ['Cooking time', span(plan.cook)], ['Meat out', clock(serve - plan.out)]);
+  $('summary').replaceChildren(...cells.map(([k, v]) => {
+    const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = k; dd.textContent = v; div.append(dt, dd); return div;
+  }));
+  $('notes').hidden = !plan.notes.length;
+  $('notes').replaceChildren(...plan.notes.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+
+  const list = $('plan'); list.replaceChildren();
+  const heading = text => { const li = document.createElement('li'); li.className = 'day'; li.textContent = text; list.append(li); };
+  shown = { serve, rows: [] };
+  let row = null, dayBefore = false;
+  for (const s of plan.steps) {
+    const at = serve - s.before;
+    if (at < 0 && !dayBefore) { heading('The day before'); dayBefore = true; }
+    if (at >= 0 && dayBefore) { heading('On the day'); dayBefore = false; }
+    if (!row || row.at !== at) {
+      const li = document.createElement('li'), time = document.createElement('time'), box = document.createElement('div'), tag = document.createElement('p');
+      time.textContent = clock(at); time.dateTime = clock(at);
+      tag.className = 'tag'; tag.hidden = true;
+      li.append(time, box, tag); list.append(li);
+      row = { at, li, box, tag }; shown.rows.push(row);
+    }
+    const label = document.createElement('label'), input = document.createElement('input'), span = document.createElement('span');
+    label.className = 'step'; input.type = 'checkbox'; input.value = s.id; input.checked = state.ticks.includes(s.id);
+    span.textContent = s.text; label.append(input, span); row.box.append(label);
+  }
+  markNext();
+}
+
+// While the dinner is under way by the clock, mark the first row that still has something to do.
+function markNext() {
+  if (!shown) return;
+  const now = new Date(), { serve, rows } = shown;
+  let mins = now.getHours() * 60 + now.getMinutes();
+  if (mins > serve + 30) mins -= DAY; // tonight, for a plan that starts the day before
+  const live = mins >= rows[0].at - 60;
+  const next = live && rows.find(r => r.box.querySelector('input:not(:checked)'));
+  for (const r of rows) {
+    r.li.classList.toggle('next', r === next);
+    r.tag.hidden = r !== next;
+    if (r === next) {
+      const d = r.at - mins;
+      r.tag.textContent = d > 0 ? `Next, in ${span(d)}` : d === 0 ? 'Now' : `Due ${span(-d)} ago`;
+    }
+  }
+}
+
+$('form').addEventListener('submit', e => e.preventDefault());
+$('form').addEventListener('input', e => {
+  const t = e.target;
+  if (t.name === 'meat') { state.meat = t.value; showMeat(); }
+  else if (t.name === 'dish') state.dishes = [...document.querySelectorAll('[name=dish]:checked')].map(i => i.value);
+  else if (t.id === 'weight') { const v = parseFloat(t.value); if (v > 0) state.kg[state.meat] = v * (state.unit === 'lb' ? LB : 1); }
+  else if (t.id === 'unit') { state.unit = t.value; showMeat(); }
+  else if (t.id === 'done') state.done[state.meat] = t.value;
+  else if (t.id === 'oven') state.oven = t.value;
+  else if (t.id === 'serve' && t.value) state.serve = t.value;
+  save(); update();
+});
+$('plan').addEventListener('change', () => {
+  state.ticks = [...document.querySelectorAll('#plan input:checked')].map(i => i.value);
+  state.tickedAt = Date.now();
+  save(); markNext();
+});
+$('clear').addEventListener('click', () => { state.ticks = []; save(); update(); });
+$('print').addEventListener('click', () => window.print());
+setInterval(markNext, 15000);
+document.addEventListener('visibilitychange', markNext);
+showMeat(); update();
+</script>
+</body>
+</html>

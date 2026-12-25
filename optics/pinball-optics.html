@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinball optics</title>
+<meta name="description" content="Pinball with light: swing two mirrors to keep a pulse in play, light every lamp and split the beam.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --on-heading: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --on-heading: #181b22;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 18px; font-weight: 600; color: var(--heading); margin-bottom: 8px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) 284px; gap: 14px 24px; align-items: start; }
+  .table { position: relative; width: min(100%, calc((100vh - 24px) * 600 / 920)); min-width: 240px; margin: 0 auto; }
+  #board { display: block; width: 100%; aspect-ratio: 600 / 920; border-radius: 8px; background: #11141c; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #board.live { touch-action: none; }
+  #board:focus { outline: none; }
+  #board:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  #cover { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); width: min(84%, 300px); padding: 18px; text-align: center; background: var(--surface); border-radius: 8px; }
+  #cover p { margin-bottom: 12px; }
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { font-size: 20px; font-weight: 600; color: var(--heading); line-height: 1.3; }
+  #status { min-height: 46px; margin-bottom: 12px; }
+  button, select {
+    min-height: 40px; padding: 0 12px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  select { background: var(--surface); }
+  button:hover { background: var(--surface-2); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { color: var(--on-heading); background: var(--heading); border-color: var(--heading); font-weight: 600; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  .options { display: grid; gap: 8px; }
+  .options label { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+  .options select { margin-left: auto; }
+  .options input { width: 18px; height: 18px; accent-color: var(--heading); }
+  .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 24px; }
+  .rules h3 { font-size: 15px; font-weight: 600; }
+  .rules p { color: var(--muted); font-size: 14px; }
+  kbd { font: inherit; font-size: 13px; padding: 0 5px; border: 1px solid var(--field); border-radius: 4px; }
+  @media (max-width: 720px) {
+    .game { grid-template-columns: minmax(0, 1fr); }
+    section { padding: 14px; }
+    .table { width: min(100%, calc((100vh - 90px) * 600 / 920)); }
+    .side dl { grid-template-columns: repeat(4, auto); }
+    .table, .side { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html">Optics tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html" aria-current="true">Games</a>
+  </nav>
+  <h1>Pinball optics</h1>
+  <p>Keep a pulse of light in play with two swinging mirrors</p>
+</div></header>
+
+<main>
+  <section class="game">
+    <div class="table">
+      <canvas id="board" tabindex="0" role="img" aria-label="Pinball table with mirrors. Left and right arrow keys swing the two lower mirrors."></canvas>
+      <div id="cover">
+        <h2 id="coverTitle">Ready to play?</h2>
+        <p id="coverText">Tap the left or right half of the table to swing that mirror, or use the <kbd>←</kbd> and <kbd>→</kbd> keys.</p>
+        <button id="start" class="primary" type="button">Start game</button>
+      </div>
+    </div>
+    <div class="side">
+      <dl>
+        <div><dt>Score</dt><dd id="score">0</dd></div>
+        <div><dt>Best</dt><dd id="best">0</dd></div>
+        <div><dt>Pulses left</dt><dd id="lives">3</dd></div>
+        <div><dt>Round</dt><dd id="round">1</dd></div>
+      </dl>
+      <p id="status" role="status"></p>
+      <div class="options">
+        <label>Pace
+          <select id="pace"><option value="0.7">Relaxed</option><option value="1" selected>Normal</option><option value="1.35">Fast</option></select>
+        </label>
+        <label><input id="guide" type="checkbox" checked> Show the path ahead</label>
+        <label><input id="sound" type="checkbox"> Sound</label>
+      </div>
+      <div class="actions">
+        <button id="pause" type="button" disabled>Pause</button>
+        <button id="restart" type="button" disabled>New game</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <div class="rules">
+      <div><h3>Timing is aiming</h3><p>Light leaves a mirror at the angle it arrived. The pulse goes where the mirror is pointing at the moment they meet, so catching it early or late in the swing sends it somewhere else. Each mirror drops again by itself.</p></div>
+      <div><h3>Light every lamp</h3><p>Lamps score 100. Light all five for a 500 bonus and the next round, which is faster and multiplies every score by the round number.</p></div>
+      <div><h3>Split the beam</h3><p>Finishing a round switches on the beam splitter in the middle. The next pulse to reach it becomes two: one goes through and one reflects. You only lose a turn when every pulse has gone.</p></div>
+      <div><h3>Find the focus</h3><p>The top of the table is a parabolic mirror. Send a pulse straight up with nothing in its way and it always comes back through the yellow ring at the focus, for 250.</p></div>
+      <div><h3>Round mirrors scatter</h3><p>The three round mirrors score 50. They curve outwards, so a tiny change in where the pulse hits makes a big change in where it goes.</p></div>
+      <div><h3>No gravity needed</h3><p>Light doesn't fall. The side mirrors lean by three degrees, so every bounce off them turns the pulse a little further down the table. If the table were a metre tall, real light would cross it in about 3 billionths of a second.</p></div>
+    </div>
+    <p style="margin-top:16px;color:var(--muted);font-size:14px">Keys: <kbd>←</kbd> <kbd>→</kbd> or <kbd>Z</kbd> <kbd>/</kbd> swing the mirrors, <kbd>Space</kbd> fires the laser, <kbd>P</kbd> pauses.</p>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const W = 600, H = 920, RAD = Math.PI / 180;
+
+/* ---------- Table ---------- */
+// The top mirror is the parabola y = TOP + (x - 300)^2 / 4F, so its focus is F below its lowest-y point.
+const TOP = 40, F = 180, FOCUS = [300, TOP + F];
+const domeY = x => TOP + (x - 300) ** 2 / (4 * F);
+const PIVOT_Y = 770, LEN = 132, REST = 80, UP = -25;
+const seg = (a, b) => ({ a, b });
+const WALLS = [
+  seg([40, domeY(40)], [10, 715]), seg([560, domeY(560)], [590, 715]),
+  seg([10, 715], [150, PIVOT_Y]), seg([590, 715], [450, PIVOT_Y])
+];
+const ROUNDS = [
+  { c: [120, 360], r: 36, bumper: true }, { c: [480, 360], r: 36, bumper: true }, { c: [300, 420], r: 40, bumper: true },
+  { c: [-30, 560], r: 62 }, { c: [630, 560], r: 62 }
+];
+const SPLITTER = { a: [266, 634], b: [334, 566] };
+const LASER = [548, 668];
+const LAMP_SPOTS = [[80, 240], [520, 240], [205, 290], [395, 290], [75, 455], [525, 455], [205, 500], [395, 500],
+  [120, 625], [480, 625], [300, 105], [175, 170], [425, 170], [300, 690], [300, 520]];
+const LAMPS = 5, STEP = 1 / 400, SPEED = 420;
+
+/* ---------- Optics ---------- */
+const reflect = (d, n) => { const k = 2 * (d[0] * n[0] + d[1] * n[1]); return [d[0] - k * n[0], d[1] - k * n[1]]; };
+
+function hitSegment(p, d, s) {
+  const ex = s.b[0] - s.a[0], ey = s.b[1] - s.a[1], det = d[0] * ey - d[1] * ex;
+  if (Math.abs(det) < 1e-9) return null;
+  const qx = s.a[0] - p[0], qy = s.a[1] - p[1];
+  const t = (qx * ey - qy * ex) / det, u = (qx * d[1] - qy * d[0]) / det;
+  if (t < 1e-6 || u < 0 || u > 1) return null;
+  const l = Math.hypot(ex, ey), k = det > 0 ? -1 : 1;   // the normal faces the incoming light
+  return { t, n: [ey / l * k, -ex / l * k] };
+}
+function hitRound(p, d, o) {
+  const x = p[0] - o.c[0], y = p[1] - o.c[1], b = x * d[0] + y * d[1], c = x * x + y * y - o.r * o.r, q = b * b - c;
+  if (q <= 0) return null;
+  const t = -b - Math.sqrt(q);
+  return t < 1e-6 ? null : { t, n: [(x + t * d[0]) / o.r, (y + t * d[1]) / o.r] };
+}
+function hitDome(p, d) {
+  const x = p[0] - 300, A = d[0] * d[0] / (4 * F), B = 2 * x * d[0] / (4 * F) - d[1], C = x * x / (4 * F) - (p[1] - TOP);
+  let t;
+  if (A < 1e-9) t = -C / B;
+  else {
+    const q = B * B - 4 * A * C;
+    if (q < 0) return null;
+    const s = Math.sqrt(q), roots = [(-B - s) / (2 * A), (-B + s) / (2 * A)].filter(v => v > 1e-6);
+    t = Math.min(...roots);
+  }
+  if (!(t > 1e-6) || !isFinite(t)) return null;
+  const gx = -(x + t * d[0]) / (2 * F), l = Math.hypot(gx, 1);
+  return { t, n: [gx / l, 1 / l] };
+}
+// The nearest fixed mirror along a ray, within a distance.
+function trace(p, d, far) {
+  let best = null;
+  const keep = (h, item) => { if (h && h.t <= far && (!best || h.t < best.t)) { best = h; best.item = item; } };
+  keep(hitDome(p, d), null);
+  for (const w of WALLS) keep(hitSegment(p, d, w), w);
+  for (const o of ROUNDS) keep(hitRound(p, d, o), o);
+  return best;
+}
+
+/* ---------- Swinging mirrors ---------- */
+const flippers = [{ x: 150, dir: 1 }, { x: 450, dir: -1 }].map(f => ({ ...f, angle: REST, phase: 'rest', time: 0, flash: 0 }));
+const SWING = .3, HOLD = .22, DROP = .22;
+function swing(i) {
+  const f = flippers[i];
+  if (f.phase === 'rest') { f.phase = 'up'; blip(180, .05); }
+}
+function moveFlipper(f, dt) {
+  const range = REST - UP;
+  if (f.phase === 'up') { f.angle -= range * dt / SWING; if (f.angle <= UP) { f.angle = UP; f.phase = 'hold'; f.time = HOLD; } }
+  else if (f.phase === 'hold') { f.time -= dt; if (f.time <= 0) f.phase = 'down'; }
+  else if (f.phase === 'down') { f.angle += range * dt / DROP; if (f.angle >= REST) { f.angle = REST; f.phase = 'rest'; } }
+}
+const along = (f, angle) => [f.dir * Math.cos(angle * RAD), Math.sin(angle * RAD)];
+// Distance along the mirror, and signed distance from it.
+function local(f, angle, p) {
+  const e = along(f, angle), x = p[0] - f.x, y = p[1] - PIVOT_Y;
+  return [x * e[0] + y * e[1], e[0] * y - e[1] * x];
+}
+
+/* ---------- Game ---------- */
+let state = 'idle', paused = false, pulses = [], lamps = [], score = 0, lives = 3, round = 1, splitterOn = false;
+let clock = 0, popups = [], flashes = new Map();
+const pace = () => +$('pace').value;
+const bestKey = () => 'pinball-optics-best-' + $('pace').value;
+function readBest() { try { return +localStorage.getItem(bestKey()) || 0; } catch { return 0; } }
+function saveBest() { try { localStorage.setItem(bestKey(), score); } catch { /* private browsing */ } }
+const say = text => { $('status').textContent = text; };
+const number = n => n.toLocaleString('en-GB');
+
+function newLamps() {
+  const spots = LAMP_SPOTS.slice();
+  lamps = Array.from({ length: LAMPS }, () => ({ at: spots.splice(Math.floor(Math.random() * spots.length), 1)[0], lit: false }));
+}
+function show() {
+  $('score').textContent = number(score);
+  $('best').textContent = number(Math.max(score, readBest()));
+  $('lives').textContent = lives;
+  $('round').textContent = round;
+  $('pause').disabled = $('restart').disabled = state === 'idle' || state === 'over';
+  $('pause').textContent = paused ? 'Resume' : 'Pause';
+  $('pace').disabled = state === 'ready' || state === 'play';
+  $('cover').hidden = state !== 'idle' && state !== 'over' && !paused;
+  $('board').classList.toggle('live', (state === 'ready' || state === 'play') && !paused);
+}
+function start() {
+  state = 'ready'; paused = false; pulses = []; score = 0; lives = 3; round = 1; splitterOn = false; popups = [];
+  newLamps();
+  say('Tap the table or press Space to fire the laser.');
+  show();
+  $('board').focus({ preventScroll: true });
+  $('board').scrollIntoView({ block: 'nearest' });
+}
+const laserAngle = () => (-113 + 19 * Math.sin(clock * 1.6)) * RAD;
+function newPulse(p, d) { return { p, d, trail: [p.slice()], since: 0, inFocus: false }; }
+function fire() {
+  if (state !== 'ready') return;
+  const a = laserAngle();
+  pulses = [newPulse(LASER.slice(), [Math.cos(a), Math.sin(a)])];
+  state = 'play';
+  say('');
+  blip(660, .12);
+  show();
+}
+function add(points, at) {
+  points *= round;
+  score += points;
+  popups.push({ text: '+' + number(points), at: at.slice(), age: 0 });
+  $('score').textContent = number(score);
+}
+function lampLit(lamp) {
+  lamp.lit = true;
+  add(100, lamp.at);
+  blip(880, .1);
+  if (lamps.some(l => !l.lit)) return;
+  add(500, [300, 480]);
+  round++;
+  splitterOn = true;
+  newLamps();
+  blip(1320, .3);
+  say(`Round ${round}. The beam splitter is on.`);
+  show();
+}
+function endTurn(lost) {
+  if (lost) lives--;
+  if (lives > 0) {
+    state = 'ready';
+    say(lost ? `Pulse lost. ${lives} left. Tap or press Space to fire.` : 'That pulse got stuck, so here is another. Tap or press Space to fire.');
+  } else {
+    const record = score > readBest();
+    if (record) saveBest();
+    state = 'over';
+    $('coverTitle').textContent = record ? 'New best score!' : 'Game over';
+    $('coverText').textContent = `You scored ${number(score)} and reached round ${round}.`;
+    $('start').textContent = 'Play again';
+    say('');
+  }
+  blip(110, .3);
+  show();
+}
+
+// Moves one pulse for one step. Returns 'lost' or 'stuck' when it leaves play.
+function movePulse(q, far, before) {
+  const from = q.p.slice();
+  let left = far, bounced = false;
+  for (let i = 0; i < 6 && left > 0; i++) {
+    const h = trace(q.p, q.d, left), run = h ? h.t : left;
+    if (splitterOn) {
+      const s = hitSegment(q.p, q.d, SPLITTER);
+      if (s && s.t <= run) {
+        const at = [q.p[0] + q.d[0] * s.t, q.p[1] + q.d[1] * s.t];
+        splitterOn = false;
+        pulses.push(newPulse([at[0] + s.n[0] * .01, at[1] + s.n[1] * .01], reflect(q.d, s.n)));
+        say('Two pulses in play.');
+        blip(990, .25);
+      }
+    }
+    q.p = [q.p[0] + q.d[0] * run, q.p[1] + q.d[1] * run];
+    left -= run;
+    if (!h) break;
+    q.p[0] += h.n[0] * 1e-3; q.p[1] += h.n[1] * 1e-3;
+    q.d = reflect(q.d, h.n);
+    bounced = true;
+    if (h.item && h.item.bumper) { add(50, q.p); flashes.set(h.item, 1); blip(440, .08); }
+  }
+  flippers.forEach((f, i) => {
+    const [r0, s0] = local(f, before[i], from), [r1, s1] = local(f, f.angle, q.p);
+    if (s0 * s1 > 0 || Math.min(r0, r1) < 0 || Math.max(r0, r1) > LEN + 3) return;
+    const side = Math.sign(s0) || 1, e = along(f, f.angle), n = [-e[1] * side, e[0] * side];
+    q.p = [f.x + e[0] * r1 + n[0] * .01, PIVOT_Y + e[1] * r1 + n[1] * .01];
+    if (q.d[0] * n[0] + q.d[1] * n[1] < 0) {
+      q.d = reflect(q.d, n);
+      bounced = true;
+      if (f.phase !== 'rest') { q.since = 0; f.flash = 1; blip(330, .08); }
+    }
+  });
+  const l = Math.hypot(...q.d);
+  q.d = [q.d[0] / l, q.d[1] / l];
+  if (bounced || Math.hypot(q.p[0] - q.trail.at(-1)[0], q.p[1] - q.trail.at(-1)[1]) > 6) {
+    q.trail.push(q.p.slice());
+    if (q.trail.length > 34) q.trail.shift();
+  }
+  for (const lamp of lamps) if (!lamp.lit && Math.hypot(q.p[0] - lamp.at[0], q.p[1] - lamp.at[1]) < 20) { lampLit(lamp); break; }
+  const inFocus = Math.hypot(q.p[0] - FOCUS[0], q.p[1] - FOCUS[1]) < 14;
+  if (inFocus && !q.inFocus) { add(250, FOCUS); flashes.set('focus', 1); blip(1100, .15); }
+  q.inFocus = inFocus;
+  if (q.p[1] > H || (q.p[1] > PIVOT_Y + 8 && (q.p[0] < 140 || q.p[0] > 460))) return 'lost';
+  if (q.since > 30 || q.p[0] < 0 || q.p[0] > W || q.p[1] < 0) return 'stuck';
+  return '';
+}
+function step(dt) {
+  clock += dt;
+  const before = flippers.map(f => f.angle);
+  for (const f of flippers) moveFlipper(f, dt);
+  if (state !== 'play') return;
+  let lost = false;
+  for (const q of pulses.slice()) {
+    q.since += dt;
+    const end = movePulse(q, SPEED * dt, before);
+    if (end) { pulses.splice(pulses.indexOf(q), 1); lost = lost || end === 'lost'; }
+  }
+  if (!pulses.length) endTurn(lost);
+}
+
+/* ---------- Drawing ---------- */
+const board = $('board'), g = board.getContext('2d');
+function path(points) { g.beginPath(); points.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); }
+function line(points, colour, width) { path(points); g.strokeStyle = colour; g.lineWidth = width; g.stroke(); }
+function disc(c, r, fill, stroke, width) {
+  g.beginPath(); g.arc(c[0], c[1], r, 0, 7);
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = width; g.stroke(); }
+}
+const outline = [];
+for (let x = 40; x <= 560; x += 10) outline.push([x, domeY(x)]);
+outline.push([590, 715], [450, PIVOT_Y], [450, H], [150, H], [150, PIVOT_Y], [10, 715]);
+const rim = outline.slice(0, 53), rimLeft = [[40, domeY(40)], [10, 715], [150, PIVOT_Y]];
+
+function preview(p, d) {
+  const points = [p];
+  let left = 900;
+  for (let i = 0; i < 3 && left > 0; i++) {
+    const h = trace(p, d, left), run = h ? h.t : left;
+    p = [p[0] + d[0] * run, p[1] + d[1] * run];
+    points.push(p);
+    left -= run;
+    if (!h) break;
+    d = reflect(d, h.n);
+    p = [p[0] + h.n[0] * 1e-3, p[1] + h.n[1] * 1e-3];
+  }
+  return points;
+}
+function draw() {
+  const k = board.width / W;
+  g.setTransform(k, 0, 0, k, 0, 0);
+  g.lineCap = g.lineJoin = 'round';
+  g.fillStyle = '#2a3042'; g.fillRect(0, 0, W, H);
+  path(outline); g.closePath(); g.fillStyle = '#11141c'; g.fill();
+  g.save(); g.clip();
+  for (const o of ROUNDS) {
+    const f = flashes.get(o) || 0;
+    disc(o.c, o.r, o.bumper ? `rgba(255,193,7,${.12 + .5 * f})` : '#2a3042', o.bumper && f > .1 ? '#fff' : '#c9d2e3', 5);
+  }
+  // focus
+  const ff = flashes.get('focus') || 0;
+  disc(FOCUS, 14 + 14 * ff, `rgba(255,193,7,${.1 + .6 * ff})`, '#ffc107', 2);
+  disc(FOCUS, 2.5, '#ffc107');
+  for (const l of lamps) {
+    if (l.lit) disc(l.at, 24, 'rgba(110,231,160,.18)');
+    disc(l.at, 13, l.lit ? '#6ee7a0' : '#1d2331', l.lit ? '#d6ffe5' : '#6ee7a0', 2.5);
+  }
+  // splitter
+  g.setLineDash(splitterOn ? [] : [5, 8]);
+  line([SPLITTER.a, SPLITTER.b], splitterOn ? '#7cc7ff' : '#46506a', splitterOn ? 6 : 2);
+  g.setLineDash([]);
+  // laser
+  if (state === 'ready') {
+    const a = laserAngle(), d = [Math.cos(a), Math.sin(a)];
+    g.setLineDash([3, 9]);
+    line($('guide').checked ? preview(LASER, d) : [LASER, [LASER[0] + d[0] * 90, LASER[1] + d[1] * 90]], 'rgba(255,107,107,.8)', 2);
+    g.setLineDash([]);
+    line([[LASER[0] - d[0] * 22, LASER[1] - d[1] * 22], LASER], '#ff6b6b', 13);
+  } else {
+    line([[LASER[0] + 9, LASER[1] + 20], LASER], '#5a3440', 13);
+  }
+  if ($('guide').checked && state === 'play') {
+    g.setLineDash([2, 10]);
+    for (const q of pulses) line(preview(q.p, q.d), 'rgba(255,255,255,.38)', 2);
+    g.setLineDash([]);
+  }
+  for (const q of pulses) {
+    const t = q.trail.concat([q.p]);
+    for (let i = 1; i < t.length; i++) line([t[i - 1], t[i]], `rgba(255,107,107,${.75 * i / t.length})`, 2 + 5 * i / t.length);
+    disc(q.p, 13, 'rgba(255,107,107,.35)');
+    disc(q.p, 6.5, '#fff');
+  }
+  g.restore();
+  line(rim, '#c9d2e3', 5);
+  line([[560, domeY(560)], [590, 715], [450, PIVOT_Y]], '#c9d2e3', 5);
+  line(rimLeft, '#c9d2e3', 5);
+  for (const f of flippers) {
+    const e = along(f, f.angle), a = [f.x, PIVOT_Y];
+    line([a, [a[0] + e[0] * LEN, a[1] + e[1] * LEN]], f.flash > .1 ? '#fff' : '#ffc107', 8);
+    disc(a, 8, '#c9d2e3');
+  }
+  g.font = "600 20px 'Segoe UI', system-ui, sans-serif"; g.textAlign = 'center';
+  for (const p of popups) {
+    g.fillStyle = `rgba(255,255,255,${1 - p.age})`;
+    g.fillText(p.text, Math.min(560, Math.max(40, p.at[0])), Math.max(30, p.at[1] - 22 - 24 * p.age));
+  }
+}
+function fade(dt) {
+  for (const [key, v] of flashes) v - dt * 4 > 0 ? flashes.set(key, v - dt * 4) : flashes.delete(key);
+  for (const f of flippers) f.flash = Math.max(0, f.flash - dt * 4);
+  for (const p of popups) p.age += dt * 1.2;
+  popups = popups.filter(p => p.age < 1);
+}
+function resize() {
+  const w = Math.round(board.clientWidth * Math.min(3, devicePixelRatio || 1));
+  if (w && board.width !== w) { board.width = w; board.height = Math.round(w * H / W); }
+}
+let last = 0, owed = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || 0);
+  last = now;
+  if (!paused) {
+    owed += dt * pace() * Math.min(1.6, 1 + .06 * (round - 1));
+    while (owed >= STEP) { step(STEP); owed -= STEP; }
+    fade(dt);
+  }
+  resize();
+  draw();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Sound ---------- */
+let audio = null;
+function blip(pitch, length) {
+  if (!$('sound').checked) return;
+  audio = audio || new AudioContext();
+  const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
+  o.type = 'triangle'; o.frequency.value = pitch;
+  v.gain.setValueAtTime(.12, t); v.gain.exponentialRampToValueAtTime(.001, t + length);
+  o.connect(v).connect(audio.destination);
+  o.start(t); o.stop(t + length);
+}
+
+/* ---------- Controls ---------- */
+const inGame = () => state === 'ready' || state === 'play';
+function setPaused(on) {
+  if (!inGame() || paused === on) return;
+  paused = on;
+  if (on) {
+    $('coverTitle').textContent = 'Paused';
+    $('coverText').textContent = 'The light is standing still.';
+    $('start').textContent = 'Resume';
+  }
+  show();
+  if (!on) $('board').focus({ preventScroll: true });
+}
+$('start').addEventListener('click', () => paused ? setPaused(false) : start());
+$('restart').addEventListener('click', start);
+$('pause').addEventListener('click', () => setPaused(!paused));
+$('pace').addEventListener('change', show);
+$('sound').addEventListener('change', () => blip(660, .12));
+board.addEventListener('pointerdown', e => {
+  if (e.button || !inGame() || paused) return;
+  e.preventDefault();
+  board.focus({ preventScroll: true });
+  if (state === 'ready') return fire();
+  const box = board.getBoundingClientRect();
+  swing(e.clientX - box.left < box.width / 2 ? 0 : 1);
+});
+board.addEventListener('contextmenu', e => { if (inGame()) e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !inGame() || e.target.matches('select')) return;
+  const key = e.key.toLowerCase();
+  if (key === 'p') { if (!e.repeat) setPaused(!paused); return; }
+  if (paused) return;
+  const side = { arrowleft: 0, z: 0, arrowright: 1, '/': 1 }[key];
+  if (side !== undefined) { e.preventDefault(); if (!e.repeat) swing(side); }
+  else if (key === ' ' && !e.target.matches('button, input')) { e.preventDefault(); if (!e.repeat) fire(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+addEventListener('blur', () => setPaused(true));
+
+newLamps();
+show();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

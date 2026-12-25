@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surface flatness</title>
+<meta name="description" content="Add fringes of error to a window or mirror and see what happens to the image.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+    --glass: #a9c4e6; --blue: #2563eb; --near: #c2410c; --middle: #0f766e; --far: #7c3aed;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+      --glass: #48658c; --blue: #6ea0ff; --near: #ff9a5c; --middle: #4fd1c0; --far: #c0a3ff;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+  h1 { font-size: 22px; font-weight: 600; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: end; }
+  button, select, input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; }
+  :focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .buttons button { min-height: 36px; padding: 4px 12px; cursor: pointer; color: var(--heading); }
+  .buttons button:hover { background: var(--surface-2); }
+  .buttons button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  label, .label { display: block; font-size: 13px; color: var(--muted); }
+  .label { margin-bottom: 3px; }
+  input[type=range] { display: block; width: 240px; height: 36px; padding: 0; accent-color: var(--heading); border: 0; background: none; }
+  .check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 15px; color: var(--text); cursor: pointer; }
+  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--heading); }
+  output { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #verdict { font-size: 18px; font-weight: 600; color: var(--heading); min-height: 1.5em; }
+  .views { display: grid; gap: 16px; align-items: start; }
+  figure { min-width: 0; }
+  figcaption { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  canvas { display: block; width: 100%; }
+  .picture { border-radius: 6px; background: #000; }
+  dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  .note { margin-top: 6px; max-width: 80ch; }
+  footer { font-size: 13px; color: var(--muted); max-width: 80ch; display: grid; gap: 6px; }
+  footer a { color: var(--heading); }
+  @media (max-width: 760px) {
+    .views { grid-template-columns: minmax(0, 1fr) !important; }
+    .controls > label:not(.check), .controls input[type=range] { width: 100%; }
+    .menu { margin-left: 0; }
+  }
+  .views { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .views + .views { margin-top: 16px; }
+  .picture { aspect-ratio: 1; }
+  #surface { height: 300px; }
+  #fringes { height: 300px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Surface flatness</h1>
+  <p>See what an uneven window or mirror does to an image</p>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html">Optics tools</a>
+    <a href="visualisers.html" aria-current="true">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+</header>
+<main>
+  <div class="panel controls">
+    <div><div class="label">Part</div><div class="buttons" id="part" role="group" aria-label="Part">
+      <button type="button" value="window">Window</button><button type="button" value="mirror">Mirror</button></div></div>
+    <div><div class="label">Shape of the error</div><div class="buttons" id="shape" role="group" aria-label="Shape of the error">
+      <button type="button" value="dome">Dome</button><button type="button" value="saddle">Saddle</button><button type="button" value="ripples">Ripples</button></div></div>
+    <label>Flatness error <output id="error-text" for="error"></output>
+      <input id="error" type="range" min="0" max="5" step="0.1" value="2"></label>
+    <div><div class="label">Common flatness specs</div><div class="buttons" id="grades" role="group" aria-label="Common flatness specs">
+      <button type="button" value="0.2">λ/10</button><button type="button" value="0.5">λ/4</button><button type="button" value="2">1λ</button><button type="button" value="4">2λ</button></div></div>
+    <div><div class="label">Look at</div><div class="buttons" id="subject" role="group" aria-label="Look at">
+      <button type="button" value="letters">Letters</button><button type="button" value="star">A star</button></div></div>
+    <label class="check"><input id="refocus" type="checkbox"> Refocus the camera</label>
+  </div>
+  <p id="verdict" role="status"></p>
+  <div class="panel">
+    <div class="views">
+      <figure><figcaption>With a perfectly flat part</figcaption><canvas id="perfect" class="picture" width="384" height="384" role="img"></canvas></figure>
+      <figure><figcaption>With this part</figcaption><canvas id="actual" class="picture" width="384" height="384" role="img"></canvas></figure>
+    </div>
+    <div class="views">
+      <figure><figcaption>Side view: the surface and the light waves</figcaption><canvas id="surface" role="img"></canvas></figure>
+      <figure><figcaption>Fringes seen when the surface is tested</figcaption><canvas id="fringes" role="img"></canvas></figure>
+    </div>
+    <dl id="facts"></dl>
+  </div>
+  <div class="panel">
+    <h2>What is going on</h2>
+    <p class="note">Light from far away arrives as flat waves, and a camera turns flat waves into a sharp image. A bump on the surface makes part of each wave arrive early or late, so the wave leaves bent and the image blurs.</p>
+    <p class="note">A mirror is much fussier than a window. Light travels to a mirror’s surface and back, so a bump counts twice. In a window, light only slows down a little in the extra glass, so the same bump counts about half. That makes a mirror about four times more sensitive.</p>
+    <p class="note">A dome bends the light evenly, like a very weak lens, so refocusing the camera can correct it. A saddle or ripples can’t be focused away.</p>
+  </div>
+  <footer>
+    <p>Fringes are the contour lines of a surface. Straight, even lines mean it is flat. One fringe of error is half a wavelength of green light at 546.1 nm, or 0.000273 mm, so 1λ is two fringes. The error is the height from the lowest to the highest point.</p>
+    <p>The part is 25 mm across and fills a perfect camera’s 25 mm opening. The three rows of letters are about 5, 3 and 1.5 cm tall, seen from 100 m away. Light is green, at 546.1 nm. The mirror is hit head-on, and the window is N-BK7 glass with an error on one side only. The surface drawing is stretched sideways so that single wavelengths can be seen.</p>
+  </footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const colour = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const digits = (v, n = 3) => Number(v.toPrecision(n)).toLocaleString('en-GB', { maximumFractionDigits: 6 });
+const toSrgb = v => v <= 0 ? 0 : v >= 1 ? 255 : 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+function prepare(canvas) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, ratio = devicePixelRatio || 1;
+  canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+  ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
+  return { ctx, w, h };
+}
+function path(ctx, points, close) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  if (close) ctx.closePath();
+}
+function facts(id, rows) {
+  $(id).innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+}
+let queued = false;
+function refresh() { // at most one redraw per frame, however fast a slider moves
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; update(); });
+}
+
+// ---------- Fourier transform ----------
+const SIZE = 512;
+const COS = new Float64Array(SIZE / 2), SIN = new Float64Array(SIZE / 2), REVERSED = new Uint16Array(SIZE);
+for (let i = 0; i < SIZE / 2; i++) { COS[i] = Math.cos(2 * Math.PI * i / SIZE); SIN[i] = -Math.sin(2 * Math.PI * i / SIZE); }
+for (let i = 1; i < SIZE; i++) REVERSED[i] = (REVERSED[i >> 1] >> 1) | (i & 1 ? SIZE / 2 : 0);
+function fftLine(re, im) {
+  for (let i = 0; i < SIZE; i++) {
+    const j = REVERSED[i];
+    if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let half = 1, step = SIZE / 2; half < SIZE; half *= 2, step /= 2) {
+    for (let i = 0; i < SIZE; i += 2 * half) {
+      for (let k = 0; k < half; k++) {
+        const c = COS[k * step], s = SIN[k * step], a = i + k, b = a + half;
+        const x = re[b] * c - im[b] * s, y = re[b] * s + im[b] * c;
+        re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y;
+      }
+    }
+  }
+}
+const lineRe = new Float64Array(SIZE), lineIm = new Float64Array(SIZE);
+// Forward transform in place. The inverse is the same with re and im swapped, divided by SIZE².
+function fft2(re, im) {
+  for (let y = 0; y < SIZE; y++) fftLine(re.subarray(y * SIZE, (y + 1) * SIZE), im.subarray(y * SIZE, (y + 1) * SIZE));
+  for (let x = 0; x < SIZE; x++) {
+    for (let y = 0; y < SIZE; y++) { lineRe[y] = re[y * SIZE + x]; lineIm[y] = im[y * SIZE + x]; }
+    fftLine(lineRe, lineIm);
+    for (let y = 0; y < SIZE; y++) { re[y * SIZE + x] = lineRe[y]; im[y * SIZE + x] = lineIm[y]; }
+  }
+}
+
+// Rows of block letters on a 5 × 5 grid, as on an eye chart. Returns 1 inside a letter and 0 outside.
+const LETTERS = { E: '1111110000111101000011111', F: '1111110000111101000010000', H: '1000110001111111000110001', L: '1000010000100001000011111', T: '1111100100001000010000100', P: '1111110001111111000010000', O: '1111110001100011000111111', N: '1000111001101011001110001', Z: '1111100010001000100011111' };
+function letterChart(rows) { // each row: { text, cell (pixels per grid square), y (top) }
+  const out = new Float64Array(SIZE * SIZE);
+  for (const { text, cell, y } of rows) {
+    const width = (text.length * 7 - 2) * cell, left = Math.round((SIZE - width) / 2);
+    [...text].forEach((letter, i) => [...LETTERS[letter]].forEach((bit, j) => {
+      if (bit === '0') return;
+      const x0 = left + (i * 7 + j % 5) * cell, y0 = y + Math.floor(j / 5) * cell;
+      for (let v = 0; v < cell; v++) for (let u = 0; u < cell; u++) out[(y0 + v) * SIZE + x0 + u] = 1;
+    }));
+  }
+  return out;
+}
+
+// ---------- Optics ----------
+const PUPIL = 128, INDEX = 1.5187; // samples across the opening; N-BK7 at 546.1 nm
+const VIEW = 384, STAR_VIEW = 192;
+const SHAPES = {
+  dome: (x, y) => 1 - x * x - y * y,
+  saddle: (x, y) => (x * x - y * y) / 2,
+  ripples: (x, y) => [[2.1, 7.4, 0.4], [6.3, -4.2, 1.9], [-8.1, 2.7, 3.1], [4.4, 8.6, 5.2], [9.2, 1.3, 0.9]]
+    .reduce((sum, [a, b, c]) => sum + Math.cos(a * x + b * y + c), 0),
+};
+const inside = [];
+for (let j = 0; j < PUPIL; j++) for (let i = 0; i < PUPIL; i++) {
+  const x = (i + 0.5) / PUPIL * 2 - 1, y = (j + 0.5) / PUPIL * 2 - 1;
+  if (x * x + y * y <= 1) inside.push({ x, y, at: j * SIZE + i });
+}
+// Height maps, one unit from lowest to highest point, with any overall tilt taken out.
+const heights = Object.fromEntries(Object.entries(SHAPES).map(([name, f]) => {
+  let mean = 0, tx = 0, ty = 0, xx = 0;
+  for (const p of inside) { const v = f(p.x, p.y); mean += v; tx += v * p.x; ty += v * p.y; xx += p.x * p.x; }
+  mean /= inside.length; tx /= xx; ty /= xx;
+  const flat = (x, y) => f(x, y) - mean - tx * x - ty * y;
+  let low = Infinity, high = -Infinity;
+  for (const p of inside) { const v = flat(p.x, p.y); low = Math.min(low, v); high = Math.max(high, v); }
+  return [name, (x, y) => (flat(x, y) - low) / (high - low)];
+}));
+// Waves of delay for each fringe of surface height. A fringe is half a wavelength.
+const perFringe = part => part === 'mirror' ? 1 : (INDEX - 1) / 2;
+
+// The spot that a point of light becomes, as a SIZE × SIZE picture centred on the corner, adding up to 1.
+function pointSpread(height, waves, refocus) {
+  const re = new Float64Array(SIZE * SIZE), im = new Float64Array(SIZE * SIZE);
+  const w = inside.map(p => waves * height(p.x, p.y));
+  let bend = 0;
+  if (refocus) { // take out the best-fit even curve
+    let r = 0, m = 0, top = 0, bottom = 0;
+    inside.forEach((p, i) => { r += p.x * p.x + p.y * p.y; m += w[i]; });
+    r /= w.length; m /= w.length;
+    inside.forEach((p, i) => { const d = p.x * p.x + p.y * p.y - r; top += d * (w[i] - m); bottom += d * d; });
+    bend = top / bottom;
+  }
+  inside.forEach((p, i) => {
+    const phase = 2 * Math.PI * (w[i] - bend * (p.x * p.x + p.y * p.y));
+    re[p.at] = Math.cos(phase); im[p.at] = Math.sin(phase);
+  });
+  fft2(re, im);
+  const scale = 1 / (SIZE * SIZE * inside.length);
+  for (let i = 0; i < re.length; i++) { re[i] = (re[i] * re[i] + im[i] * im[i]) * scale; im[i] = 0; }
+  return { re, im, peak: re.reduce((a, b) => Math.max(a, b), 0) };
+}
+
+// Four pixels are λ/D, the finest angle the opening can show: 4.5 seconds of arc, or 2.2 mm at 100 m.
+const chartRe = letterChart([{ text: 'HE', cell: 19, y: 131 }, { text: 'TOP', cell: 10, y: 266 }, { text: 'LENZ', cell: 5, y: 356 }]).map(v => 1 - v);
+const chartIm = new Float64Array(SIZE * SIZE);
+fft2(chartRe, chartIm);
+function lettersThrough({ re, im }) {
+  re = re.slice(); im = im.slice();
+  fft2(re, im);
+  for (let i = 0; i < re.length; i++) {
+    const a = re[i], b = im[i];
+    re[i] = (a * chartRe[i] - b * chartIm[i]) / re.length; im[i] = (a * chartIm[i] + b * chartRe[i]) / re.length;
+  }
+  fft2(im, re);
+  return re;
+}
+const ideal = pointSpread(heights.dome, 0, false), idealLetters = lettersThrough(ideal);
+
+// ---------- Pictures ----------
+function drawPicture(canvas, spread, letters) {
+  const size = letters ? VIEW : STAR_VIEW, edge = (SIZE - size) / 2;
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d'), image = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const v = letters ? letters[(y + edge) * SIZE + x + edge] * 0.9
+      : spread.re[((y + edge + SIZE / 2) % SIZE) * SIZE + (x + edge + SIZE / 2) % SIZE] / ideal.peak * 4; // brightened so that a spread-out star still shows
+    const p = 4 * (y * size + x), s = toSrgb(v);
+    image.data[p] = image.data[p + 1] = image.data[p + 2] = s; image.data[p + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+}
+function drawSurface({ part, height, fringes }) {
+  const { ctx, w, h } = prepare($('surface')), top = 26, mid = (top + h) / 2, half = (h - top) / 2 - 8;
+  const wave = Math.min(22, w / 22); // pixels per wavelength, sideways
+  const steps = Array.from({ length: 121 }, (_, i) => i / 60 - 1), at = steps.map(y => height(0, y)), Y = y => mid + y * half;
+  const mirror = part === 'mirror', bump = at.map(v => (v - (mirror ? 0.5 : 0)) * fringes / 2 * wave);
+  const delay = at.map(v => (v - 0.5) * fringes * perFringe(part) * wave);
+  const line = (x, bend, name, width) => {
+    ctx.strokeStyle = colour(name); ctx.lineWidth = width;
+    path(ctx, steps.map((y, i) => [x + bend[i], Y(y)])); ctx.stroke();
+  };
+  const flat = steps.map(() => 0);
+  const arrow = (x, y, way, text, align) => {
+    ctx.strokeStyle = ctx.fillStyle = colour('--text'); ctx.lineWidth = 1.5; ctx.textAlign = align;
+    path(ctx, [[x, y], [x + 26 * way, y]]); ctx.stroke();
+    path(ctx, [[x + 32 * way, y], [x + 24 * way, y - 4], [x + 24 * way, y + 4]], true); ctx.fill();
+    ctx.fillText(text, align === 'left' ? Math.max(x, x + 32 * way) + 6 : Math.min(x, x + 32 * way) - 6, y + 4);
+  };
+  ctx.fillStyle = colour('--glass'); ctx.strokeStyle = colour('--field'); ctx.lineWidth = 1.5;
+  if (mirror) { // faces left; a bump sends the light back early, so the wave is ahead there
+    const face = w - 70;
+    path(ctx, [...steps.map((y, i) => [face - bump[i], Y(y)]), [w - 6, Y(1)], [w - 6, Y(-1)]], true); ctx.fill(); ctx.stroke();
+    for (let k = 0; k < 5; k++) line(face - 3.6 * wave - (k + 2) * wave, delay.map(v => -v), '--blue', 2);
+    arrow(8, 12, 1, 'flat waves in', 'left'); arrow(w - 8, 12, -1, 'waves out', 'right');
+    for (let k = 0; k < 3; k++) line(14 + k * wave, flat, '--field', 1.5);
+  } else {
+    const back = w * 0.36, x = back + 34;
+    path(ctx, [[back, Y(-1)], ...steps.map((y, i) => [x + bump[i], Y(y)]), [back, Y(1)]], true); ctx.fill(); ctx.stroke();
+    for (let k = 0; k < 4; k++) line(back - (k + 1) * wave, flat, '--field', 1.5);
+    for (let k = 0; k < 5; k++) line(w - 20 - k * wave, delay.map(v => -v), '--blue', 2); // extra glass holds the wave back
+    arrow(8, 12, 1, 'flat waves in', 'left'); arrow(w - 40, 12, 1, 'waves out', 'right');
+  }
+}
+function drawFringes({ height, fringes }) {
+  const { ctx, w, h } = prepare($('fringes')), size = Math.round(Math.min(w, h) * (devicePixelRatio || 1));
+  const image = ctx.createImageData(size, size);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const x = (i + 0.5) / size * 2 - 1, y = (j + 0.5) / size * 2 - 1, r = Math.hypot(x, y);
+    if (r > 1) continue;
+    // Tilted by five fringes, as in a real test, so that a flat surface gives straight lines.
+    const v = 0.5 - 0.5 * Math.cos(2 * Math.PI * (height(x, y) * fringes + 2.5 * y)), p = 4 * (j * size + i);
+    image.data[p] = 20 + 60 * v; image.data[p + 1] = 30 + 205 * v; image.data[p + 2] = 25 + 70 * v;
+    image.data[p + 3] = 255 * Math.min(1, (1 - r) * size / 2);
+  }
+  ctx.putImageData(image, Math.round(($('fringes').width - size) / 2), 0);
+}
+
+// ---------- Page ----------
+const state = { part: 'mirror', shape: 'dome', subject: 'letters' };
+function update() {
+  const fringes = +$('error').value, { part, shape, subject } = state, height = heights[shape], refocus = $('refocus').checked;
+  for (const id of ['part', 'shape', 'subject']) for (const b of $(id).children) b.setAttribute('aria-pressed', b.value === state[id]);
+  for (const b of $('grades').children) b.setAttribute('aria-pressed', Math.abs(b.value - fringes) < 0.01);
+  $('error-text').textContent = `${digits(fringes)} fringe${fringes === 1 ? '' : 's'}`;
+  const waves = fringes * perFringe(part), spread = pointSpread(height, waves, refocus), peak = Math.min(1, spread.peak / ideal.peak);
+  const letters = subject === 'letters';
+  drawPicture($('perfect'), ideal, letters && idealLetters);
+  drawPicture($('actual'), spread, letters && lettersThrough(spread));
+  drawSurface({ part, height, fringes }); drawFringes({ height, fringes });
+  $('verdict').textContent = !fringes ? 'A perfectly flat surface gives the sharpest image this camera can make.'
+    : (peak >= 0.8 ? `This ${part} is as good as perfect for this camera.` : peak >= 0.4 ? 'The image is slightly soft.' : peak >= 0.12 ? 'The image is clearly blurred.' : 'The image is badly blurred.')
+      + (peak < 0.8 && shape === 'dome' && !refocus ? ' Refocusing would fix it.' : peak < 0.8 && refocus ? ' Refocusing can’t remove this error.' : '');
+  facts('facts', [
+    ['Height of the error', `${digits(fringes / 2 * 546.1 / 1e6, 2)} mm`],
+    ['As a fraction of a wavelength', `${digits(fringes / 2)}λ`],
+    ['Bend in the light wave', `${digits(waves, 2)}λ`],
+    ['Brightness at the centre of a star', `${peak > 0.995 ? 100 : digits(peak * 100, 2)}% of perfect`],
+  ]);
+  $('perfect').setAttribute('aria-label', letters ? 'Sharp letters' : 'A small, sharp star');
+  $('actual').setAttribute('aria-label', $('verdict').textContent);
+  $('surface').setAttribute('aria-label', `A ${part} with a surface error of ${digits(fringes)} fringes, and light waves bent by ${digits(waves, 2)} wavelengths`);
+  $('fringes').setAttribute('aria-label', `Fringe pattern for a ${shape} error of ${digits(fringes)} fringes`);
+}
+for (const id of ['part', 'shape', 'subject']) for (const b of $(id).children) b.addEventListener('click', () => { state[id] = b.value; refresh(); });
+for (const b of $('grades').children) b.addEventListener('click', () => { $('error').value = b.value; refresh(); });
+for (const id of ['error', 'refocus']) $(id).addEventListener('input', refresh);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refresh);
+new ResizeObserver(refresh).observe($('surface'));
+</script>
+</body>
+</html>

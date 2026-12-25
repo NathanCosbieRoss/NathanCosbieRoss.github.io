@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ray diagram</title>
+<meta name="description" content="Trace rays through lenses, prisms and mirrors in two dimensions.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body {
+    font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text);
+    height: 100vh; height: 100dvh; display: grid; grid-template: auto auto 1fr / 1fr 320px;
+  }
+  header { grid-column: 1 / -1; background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+  h1 { font-size: 22px; font-weight: 600; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .menu { margin-left: auto; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 10px; }
+  .toolbar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .toolbar > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .toolbar span { font-size: 13px; color: var(--muted); }
+  button, select, input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; }
+  button { min-height: 34px; padding: 0 11px; cursor: pointer; color: var(--heading); }
+  button:hover:not(:disabled) { background: var(--surface-2); }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .toolbar select { height: 34px; padding: 0 8px; }
+  .toolbar label { display: flex; align-items: center; gap: 6px; margin: 0 6px 0 0; color: var(--text); }
+  .toolbar input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--brand); }
+  #spacing { width: 74px; height: 34px; padding: 0 8px; }
+  .stage { position: relative; min-width: 0; min-height: 0; background: var(--surface); }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  canvas:focus-visible { outline-offset: -2px; }
+  .view { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; }
+  #message { position: absolute; left: 12px; top: 10px; right: 12px; color: var(--error); font-weight: 500; pointer-events: none; }
+  aside { overflow-y: auto; padding: 16px; border-left: 1px solid var(--border); background: var(--bg); }
+  aside section { margin-bottom: 22px; }
+  #list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  #list button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; align-items: end; }
+  .wide { grid-column: 1 / -1; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 3px; }
+  .fields input, .fields select { width: 100%; height: 36px; padding: 0 8px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .problem { color: var(--error); font-size: 14px; font-weight: 500; margin-top: 10px; }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-top: 14px; padding: 10px 12px; background: var(--surface-2); border-radius: 6px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; text-align: right; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  @media (max-width: 760px) {
+    body { height: auto; grid-template: auto auto 60vh auto / 1fr; }
+    aside { border-left: 0; border-top: 1px solid var(--border); overflow: visible; }
+    input, select { font-size: 16px !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ray diagram</h1>
+  <p>Trace rays through lenses, prisms and mirrors in two dimensions</p>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Optics tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+</header>
+
+<div class="toolbar">
+  <div id="add"><span>Add</span></div>
+  <div>
+    <select id="example" aria-label="Load an example"><option value="">Load an example…</option></select>
+    <button id="undo">Undo</button>
+    <button id="redo">Redo</button>
+    <button id="clear">Clear</button>
+    <button id="save">Save image</button>
+  </div>
+  <div>
+    <label><input id="grid" type="checkbox" checked> Grid</label>
+    <label><input id="snap" type="checkbox"> Snap to grid</label>
+    <label>Spacing <input id="spacing" type="number" min="0.01" step="any" value="5"> mm</label>
+  </div>
+</div>
+
+<div class="stage">
+  <canvas id="canvas" tabindex="0" role="application" aria-label="Ray diagram. Arrow keys move the selected element, Delete removes it."></canvas>
+  <p id="message" role="status"></p>
+  <div class="view">
+    <button id="out" aria-label="Zoom out">−</button>
+    <button id="in" aria-label="Zoom in">+</button>
+    <button id="fit">Fit</button>
+  </div>
+</div>
+
+<aside>
+  <section><h2>Elements</h2><ul id="list"></ul><p class="hint" id="empty">Add a source and a lens to start.</p></section>
+  <section id="panel"></section>
+  <footer>
+    Drag an element to move it and its round handle to turn it. Drag the background to pan, scroll to zoom.
+    Reflection losses are not shown, and lens edges block light.
+    Dispersion data from <a href="https://refractiveindex.info">refractiveindex.info</a>.
+  </footer>
+</aside>
+
+<script>
+// Sellmeier materials: n² = 1 + Σ B·λ² / (λ² − C), with λ in µm.
+// range is the wavelength span the coefficients are valid for, in nm.
+const MATERIALS = {
+  'N-BK7 (Schott)':   { range: [300, 2500], terms: [[1.03961212, 0.00600069867], [0.231792344, 0.0200179144], [1.01046945, 103.560653]] },
+  'N-BAK4 (Schott)':  { range: [334, 2500], terms: [[1.28834642, 0.00779980626], [0.132817724, 0.0315631177], [0.945395373, 105.965875]] },
+  'N-BAF10 (Schott)': { range: [350, 2500], terms: [[1.5851495, 0.00926681282], [0.143559385, 0.0424489805], [1.08521269, 105.613573]] },
+  'N-LAK22 (Schott)': { range: [310, 2500], terms: [[1.14229781, 0.00585778594], [0.535138441, 0.0198546147], [1.04088385, 100.834017]] },
+  'F2 (Schott)':      { range: [320, 2500], terms: [[1.34533359, 0.00997743871], [0.209073176, 0.0470450767], [0.937357162, 111.886764]] },
+  'N-SF5 (Schott)':   { range: [370, 2500], terms: [[1.52481889, 0.011254756], [0.187085527, 0.0588995392], [1.42729015, 129.141675]] },
+  'N-SF6 (Schott)':   { range: [370, 2500], terms: [[1.77931763, 0.0133714182], [0.338149866, 0.0617533621], [2.08734474, 174.01759]] },
+  'N-SF11 (Schott)':  { range: [370, 2500], terms: [[1.73759695, 0.013188707], [0.313747346, 0.0623068142], [1.89878101, 155.23629]] },
+  'Fused silica':     { range: [210, 6700], terms: [[0.6961663, 0.0684043 ** 2], [0.4079426, 0.1162414 ** 2], [0.8974794, 9.896161 ** 2]] },
+  'Calcium fluoride': { range: [230, 9700], terms: [[0.5675888, 0.050263605 ** 2], [0.4710914, 0.1003909 ** 2], [3.8484723, 34.649040 ** 2]] },
+  'Sapphire (ordinary ray)': { range: [200, 5000], terms: [[1.4313493, 0.0726631 ** 2], [0.65054713, 0.1193242 ** 2], [5.3414021, 18.028251 ** 2]] },
+  'Zinc selenide':    { range: [540, 18200], terms: [[4.45813734, 0.200859853 ** 2], [0.467216334, 0.391371166 ** 2], [2.89566290, 47.1362108 ** 2]] },
+  'Germanium':        { range: [2000, 14000], terms: [[0.4886331, 1.393959], [14.5142535, 0.1626427], [0.0091224, 752.190]] },
+};
+const CUSTOM = 'Custom index';
+const D_LINE = 587.6;
+
+// Catalogue indices are relative to air, so air has index 1. NaN means no data at this wavelength.
+function glassIndex({ name, index }, nm) {
+  if (name === CUSTOM) return index;
+  const { range, terms } = MATERIALS[name];
+  if (nm < range[0] || nm > range[1]) return NaN;
+  const w2 = (nm / 1000) ** 2;
+  return Math.sqrt(terms.reduce((sum, [b, c]) => sum + b * w2 / (w2 - c), 1));
+}
+
+// ---------- Elements ----------
+// Each has a position (x, y), an angle in degrees anticlockwise, and its own shape fields.
+// In its own frame an element faces along x: light normally arrives from the left.
+
+const FIELD = {
+  x: { label: 'X (mm)' }, y: { label: 'Y (mm)' }, angle: { label: 'Angle (°)' },
+  cone: { label: 'Cone angle (°)', min: 0, max: 360 },
+  width: { label: 'Beam width (mm)', min: 0 },
+  rays: { label: 'Number of rays', min: 1, max: 201, step: 1 },
+  light: { label: 'Light', options: { single: 'Single wavelength', fdc: 'F, d and C lines', white: 'White, 400–700 nm' }, wide: true },
+  nm: { label: 'Wavelength (nm)', min: 100, when: el => el.light === 'single' },
+  diameter: { label: 'Diameter (mm)', above: 0 },
+  thickness: { label: 'Centre thickness (mm)', above: 0 },
+  t1: { label: 'Thickness 1 (mm)', above: 0 }, t2: { label: 'Thickness 2 (mm)', above: 0 },
+  r1: { label: 'Radius S1 (mm)', blank: 'Flat' }, r2: { label: 'Radius S2 (mm)', blank: 'Flat' }, r3: { label: 'Radius S3 (mm)', blank: 'Flat' },
+  radius: { label: 'Radius (mm)', blank: 'Flat' },
+  conic: { label: 'Conic constant', when: el => el.radius },
+  apex: { label: 'Apex angle (°)', above: 0, below: 180 },
+  side: { label: 'Side length (mm)', above: 0 },
+  length: { label: 'Length (mm)', above: 0 }, height: { label: 'Height (mm)', above: 0 },
+  glass: { label: 'Glass', glass: true, wide: true },
+  glass1: { label: 'First glass', glass: true, wide: true }, glass2: { label: 'Second glass', glass: true, wide: true },
+  index: { label: 'Refractive index', min: 1, when: el => el.glass === CUSTOM },
+  index1: { label: 'First index', min: 1, when: el => el.glass1 === CUSTOM },
+  index2: { label: 'Second index', min: 1, when: el => el.glass2 === CUSTOM },
+};
+const LIGHT = ['rays', 'light', 'nm'];
+const RADIUS_HINT = 'A radius is positive when its centre of curvature is to the right of the surface, so a biconvex lens has a positive S1 and a negative S2. Leave it blank for a flat surface.';
+const TYPES = {
+  point: { name: 'Point source', fields: ['cone', ...LIGHT] },
+  beam: { name: 'Beam', fields: ['width', ...LIGHT] },
+  lens: { name: 'Lens', fields: ['diameter', 'thickness', 'r1', 'r2', 'glass', 'index'], hint: RADIUS_HINT },
+  doublet: { name: 'Doublet', fields: ['diameter', 'r1', 't1', 'r2', 't2', 'r3', 'glass1', 'index1', 'glass2', 'index2'], hint: 'A cemented pair: S2 is the shared surface. ' + RADIUS_HINT },
+  prism: { name: 'Prism', fields: ['apex', 'side', 'glass', 'index'], hint: 'The side length is that of the two faces that meet at the apex.' },
+  block: { name: 'Block', fields: ['length', 'height', 'glass', 'index'] },
+  mirror: { name: 'Mirror', fields: ['diameter', 'radius', 'conic'], hint: 'The hatched back blocks light. At angle 0 the mirror faces left, and a negative radius makes it concave. A conic constant of 0 is a sphere and −1 is a parabola.' },
+  screen: { name: 'Screen', fields: ['height'] },
+};
+const source = { rays: 11, light: 'single', nm: D_LINE };
+const bk7 = { glass: 'N-BK7 (Schott)', index: 1.5 };
+const PRESETS = {
+  'Point source': { type: 'point', cone: 20, ...source },
+  'Beam': { type: 'beam', width: 16, ...source },
+  'Lens': { type: 'lens', diameter: 25, thickness: 6, r1: 50, r2: -50, ...bk7 },
+  'Doublet': { type: 'doublet', diameter: 25, t1: 4, t2: 2.5, r1: 62.8, r2: -45.7, r3: -128.2, glass1: 'N-BK7 (Schott)', index1: 1.5, glass2: 'N-SF5 (Schott)', index2: 1.7 },
+  'Prism': { type: 'prism', apex: 60, side: 30, ...bk7 },
+  'Right-angle prism': { type: 'prism', apex: 90, side: 25, angle: 45, ...bk7 },
+  'Block': { type: 'block', length: 10, height: 30, ...bk7 },
+  'Flat mirror': { type: 'mirror', diameter: 30, radius: 0, conic: 0, angle: -45 },
+  'Curved mirror': { type: 'mirror', diameter: 30, radius: -100, conic: 0 },
+  'Screen': { type: 'screen', height: 30 },
+};
+const make = (preset, x, y = 0, more = {}) => ({ angle: 0, ...PRESETS[preset], x, y, ...more });
+const isSource = el => el.type === 'point' || el.type === 'beam';
+
+const EXAMPLES = {
+  'Single lens, spherical aberration': () => [
+    make('Beam', -40, 0, { width: 22, rays: 15 }), make('Lens', 0), make('Screen', 48.7)],
+  'Achromatic doublet': () => [
+    make('Beam', -30, 0, { width: 22, light: 'fdc', rays: 9 }), make('Doublet', 0), make('Screen', 100.3)],
+  'Prism splitting white light': () => [
+    make('Beam', -50, -29.5, { angle: 33, width: 0, rays: 1, light: 'white' }),
+    make('Prism', 0, 0, { glass: 'N-SF11 (Schott)', side: 40 }), make('Screen', 78, -58, { angle: -40, height: 50 })],
+  'Point source imaged by a lens': () => [
+    make('Point source', -100, 5, { cone: 10, angle: -3, nm: 486.1, rays: 9 }),
+    make('Point source', -100, -5, { cone: 10, angle: 3, nm: 656.3, rays: 9 }),
+    make('Lens', 0), make('Screen', 92)],
+  'Beam expander': () => [
+    make('Beam', -40, 0, { width: 6, rays: 9, nm: 632.8 }),
+    make('Lens', 0, 0, { diameter: 12.7, thickness: 2, r1: -25.84, r2: 0 }),
+    make('Lens', 99, 0, { diameter: 30, thickness: 5, r1: 0, r2: -77.52 })],
+  'Right-angle prism': () => [make('Beam', -50, 0, { width: 14, rays: 8 }), make('Right-angle prism', 0)],
+  'Newtonian telescope': () => [
+    make('Beam', -70, 0, { width: 56, rays: 15 }),
+    make('Curved mirror', 150, 0, { diameter: 62, radius: -400, conic: -1 }),
+    make('Flat mirror', 10, 0, { diameter: 30, angle: -135 }), make('Screen', 10, 60, { angle: 90, height: 20 })],
+};
+
+// Conic sag. Positive radius: centre of curvature on the +x side.
+function sag(R, y, k = 0) {
+  return R ? y * y / (R * (1 + Math.sqrt(1 - (1 + k) * y * y / (R * R)))) : 0;
+}
+
+function problemWith(el) {
+  for (const key of TYPES[el.type].fields) {
+    const f = FIELD[key], v = el[key];
+    if (f.options || f.glass || (f.when && !f.when(el))) continue;
+    const name = f.label.replace(/ \(.*/, '');
+    if (!Number.isFinite(v)) return `Enter a value for ${name.toLowerCase()}.`;
+    if (f.min !== undefined && v < f.min) return `${name} must be at least ${f.min}.`;
+    if (f.max !== undefined && v > f.max) return `${name} can’t be more than ${f.max}.`;
+    if (f.above !== undefined && v <= f.above) return `${name} must be more than ${f.above}.`;
+    if (f.below !== undefined && v >= f.below) return `${name} must be less than ${f.below}.`;
+  }
+  if (el.type === 'lens' || el.type === 'doublet') {
+    const { R, v } = stack(el), h = el.diameter / 2;
+    const small = R.findIndex(r => r && Math.abs(r) < h);
+    if (small >= 0) return `Radius S${small + 1} is too small: it must be at least half the diameter.`;
+    for (let i = 0; i + 1 < R.length; i++)
+      if (v[i + 1] + sag(R[i + 1], h) - v[i] - sag(R[i], h) < 0 || v[i + 1] <= v[i])
+        return 'The surfaces cross before the edge. Increase the thickness or reduce the diameter.';
+  }
+  if (el.type === 'mirror' && el.radius && !Number.isFinite(sag(el.radius, el.diameter / 2, el.conic)))
+    return 'The radius is too small for this diameter.';
+  return '';
+}
+
+// Radii, vertex positions and glasses of a lens or doublet, centred on its thickness.
+function stack(el) {
+  if (el.type === 'lens') {
+    const half = el.thickness / 2;
+    return { R: [el.r1, el.r2], v: [-half, half], glass: [{ name: el.glass, index: el.index }] };
+  }
+  const half = (el.t1 + el.t2) / 2;
+  return { R: [el.r1, el.r2, el.r3], v: [-half, el.t1 - half, half],
+    glass: [{ name: el.glass1, index: el.index1 }, { name: el.glass2, index: el.index2 }] };
+}
+
+const curve = (v, R, k, h) => Array.from({ length: 49 }, (_, i) => {
+  const y = h * (i / 24 - 1);
+  return [v + sag(R, y, k), y];
+});
+
+// Geometry in the element's frame. surfaces: what rays hit. regions: glass bodies. line: outline of a thin element.
+function build(el) {
+  const surfaces = [], regions = [];
+  let line = null;
+  const segment = (a, b, role) => surfaces.push({ a, b, role });
+  if (el.type === 'lens' || el.type === 'doublet') {
+    const { R, v, glass } = stack(el), h = el.diameter / 2;
+    R.forEach((r, i) => surfaces.push({ v: v[i], R: r, k: 0, h, role: 'refract' }));
+    glass.forEach((g, i) => {
+      for (const y of [h, -h]) segment([v[i] + sag(R[i], h), y], [v[i + 1] + sag(R[i + 1], h), y], 'stop');
+      regions.push({
+        glass: g, outline: [...curve(v[i], R[i], 0, h), ...curve(v[i + 1], R[i + 1], 0, h).reverse()],
+        contains: (x, y) => Math.abs(y) <= h && x >= v[i] + sag(R[i], y) && x <= v[i + 1] + sag(R[i + 1], y),
+      });
+    });
+  } else if (el.type === 'prism' || el.type === 'block') {
+    let outline;
+    if (el.type === 'prism') {
+      const half = el.apex * Math.PI / 360, w = el.side * Math.sin(half), H = el.side * Math.cos(half);
+      outline = [[0, 2 * H / 3], [-w, -H / 3], [w, -H / 3]];
+    } else {
+      const w = el.length / 2, h = el.height / 2;
+      outline = [[-w, h], [-w, -h], [w, -h], [w, h]];
+    }
+    outline.forEach((a, i) => segment(a, outline[(i + 1) % outline.length], 'refract'));
+    regions.push({ glass: { name: el.glass, index: el.index }, outline, contains: (x, y) => inPolygon(outline, x, y) });
+  } else if (el.type === 'mirror') {
+    const h = el.diameter / 2;
+    surfaces.push({ v: 0, R: el.radius, k: el.conic, h, role: 'mirror' });
+    line = curve(0, el.radius, el.conic, h);
+  } else if (el.type === 'screen') {
+    const h = el.height / 2;
+    segment([0, -h], [0, h], 'screen');
+    line = [[0, -h], [0, h]];
+  } else if (el.type === 'beam') line = [[0, -el.width / 2], [0, el.width / 2]];
+  else line = [[0, 0], [0, 0]];
+  const a = el.angle * Math.PI / 180;
+  return { el, surfaces, regions, line, cos: Math.cos(a), sin: Math.sin(a) };
+}
+
+function inPolygon(points, x, y) { // convex, anticlockwise
+  return points.every(([ax, ay], i) => {
+    const [bx, by] = points[(i + 1) % points.length];
+    return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0;
+  });
+}
+
+const turnIn = (o, x, y) => [x * o.cos + y * o.sin, y * o.cos - x * o.sin];
+const turnOut = (o, x, y) => [x * o.cos - y * o.sin, x * o.sin + y * o.cos];
+const toLocal = (o, x, y) => turnIn(o, x - o.el.x, y - o.el.y);
+const toWorld = (o, x, y) => { const [a, b] = turnOut(o, x, y); return [a + o.el.x, b + o.el.y]; };
+
+// ---------- Ray tracing ----------
+const MIN_STEP = 1e-6, NUDGE = 1e-7, FAR = 1e5, MAX_HITS = 200;
+
+// Distance along the ray to a surface and its unit normal there, or null.
+function intersect(s, px, py, dx, dy) {
+  if (s.a) {
+    const ex = s.b[0] - s.a[0], ey = s.b[1] - s.a[1], det = ex * dy - ey * dx;
+    if (Math.abs(det) < 1e-14) return null;
+    const wx = px - s.a[0], wy = py - s.a[1];
+    const t = (ey * wx - ex * wy) / det, u = (dy * wx - dx * wy) / det, len = Math.hypot(ex, ey);
+    return t > MIN_STEP && u >= 0 && u <= 1 ? { t, nx: ey / len, ny: -ex / len } : null;
+  }
+  const x = px - s.v;
+  if (!s.R) {
+    const t = -x / dx;
+    return t > MIN_STEP && t < Infinity && Math.abs(py + t * dy) <= s.h ? { t, nx: 1, ny: 0 } : null;
+  }
+  // (1+k)x² + y² − 2Rx = 0
+  const q = 1 + s.k;
+  const A = q * dx * dx + dy * dy, B = 2 * (q * x * dx + py * dy - s.R * dx), C = q * x * x + py * py - 2 * s.R * x;
+  const disc = B * B - 4 * A * C;
+  if (disc < 0) return null;
+  const m = -(B + (B < 0 ? -1 : 1) * Math.sqrt(disc)) / 2;
+  let best = null;
+  for (const t of [m / A, C / m]) {
+    if (!(t > MIN_STEP && t < Infinity) || (best && t >= best.t)) continue;
+    const hx = x + t * dx, hy = py + t * dy;
+    if (Math.abs(hy) > s.h || 1 - q * hx / s.R <= 0) continue; // off the edge, or the far side of the conic
+    const gx = q * hx - s.R, len = Math.hypot(gx, hy);
+    best = { t, nx: gx / len, ny: hy / len };
+  }
+  return best;
+}
+
+function indexAt(objects, x, y, nm, missing) {
+  for (let i = objects.length - 1; i >= 0; i--) {
+    const o = objects[i];
+    if (!o.regions.length) continue;
+    const [lx, ly] = toLocal(o, x, y);
+    const region = o.regions.find(r => r.contains(lx, ly));
+    if (!region) continue;
+    const n = glassIndex(region.glass, nm);
+    if (Number.isNaN(n)) missing.add(region.glass.name);
+    return n;
+  }
+  return 1;
+}
+
+// Follows one ray to a stop, a screen or out of the system.
+function traceRay(objects, x, y, dx, dy, nm, missing) {
+  const points = [[x, y]];
+  for (let hits = 0; hits < MAX_HITS; hits++) {
+    let hit = null;
+    for (const o of objects) {
+      if (!o.surfaces.length) continue;
+      const [px, py] = toLocal(o, x, y), [lx, ly] = turnIn(o, dx, dy);
+      for (const s of o.surfaces) {
+        const found = intersect(s, px, py, lx, ly);
+        if (found && (!hit || found.t < hit.t)) hit = { ...found, o, s, back: lx * found.nx < 0 };
+      }
+    }
+    if (!hit) {
+      points.push([x + dx * FAR, y + dy * FAR]);
+      return { points, dx, dy, nm };
+    }
+    x += dx * hit.t; y += dy * hit.t;
+    points.push([x, y]);
+    let [nx, ny] = turnOut(hit.o, hit.nx, hit.ny);
+    let cos = dx * nx + dy * ny;
+    if (hit.s.role === 'stop') return { points, dx, dy, nm };
+    if (hit.s.role === 'screen') return { points, dx, dy, nm, screen: hit.o };
+    if (hit.s.role === 'mirror') {
+      // The front faces −x in the mirror's frame. Make the normal point to +x there first.
+      const front = hit.nx < 0 ? -cos : cos;
+      if (front <= 0) return { points, dx, dy, nm };
+      dx -= 2 * cos * nx; dy -= 2 * cos * ny;
+      continue;
+    }
+    if (cos < 0) { nx = -nx; ny = -ny; cos = -cos; } // normal now points the way the ray is going
+    const n1 = indexAt(objects, x - nx * NUDGE, y - ny * NUDGE, nm, missing);
+    const n2 = indexAt(objects, x + nx * NUDGE, y + ny * NUDGE, nm, missing);
+    if (Number.isNaN(n1) || Number.isNaN(n2)) return { points, dx, dy, nm };
+    const ratio = n1 / n2, k = 1 - ratio * ratio * (1 - cos * cos);
+    if (k < 0) { dx -= 2 * cos * nx; dy -= 2 * cos * ny; } // total internal reflection
+    else {
+      const f = Math.sqrt(k) - ratio * cos;
+      dx = ratio * dx + f * nx; dy = ratio * dy + f * ny;
+    }
+    const len = Math.hypot(dx, dy);
+    dx /= len; dy /= len;
+  }
+  return { points, dx, dy, nm };
+}
+
+function wavelengths(el) {
+  if (el.light === 'fdc') return [486.1, 587.6, 656.3];
+  if (el.light === 'white') return Array.from({ length: 13 }, (_, i) => 700 - 25 * i);
+  return [el.nm];
+}
+
+function traceScene(elements) {
+  const objects = elements.filter(el => !problemWith(el)).map(build);
+  const missing = new Set(), rays = [];
+  for (const o of objects) {
+    const el = o.el;
+    if (!isSource(el)) continue;
+    const count = Math.round(el.rays);
+    for (let i = 0; i < count; i++) {
+      // A full circle would repeat its first ray, so space it differently.
+      const f = count === 1 ? 0 : i / (el.cone === 360 ? count : count - 1) - 0.5;
+      let start = [el.x, el.y], a = el.angle * Math.PI / 180;
+      if (el.type === 'beam') start = toWorld(o, 0, f * el.width);
+      else a += f * el.cone * Math.PI / 180;
+      for (const nm of wavelengths(el)) rays.push(traceRay(objects, ...start, Math.cos(a), Math.sin(a), nm, missing));
+    }
+  }
+  return { objects, rays, missing };
+}
+
+// ---------- Numbers for the panel ----------
+// Paraxial focal length, and focus distance from the last surface.
+function paraxial(el, nm) {
+  const { R, v, glass } = stack(el);
+  let y = 1, nu = 0, n = 1;
+  R.forEach((r, i) => {
+    const next = i < glass.length ? glassIndex(glass[i], nm) : 1;
+    nu -= r ? y * (next - n) / r : 0;
+    n = next;
+    if (i < glass.length) y += nu / n * (v[i + 1] - v[i]);
+  });
+  return Math.abs(nu) < 1e-9 ? { efl: Infinity, bfl: Infinity } : { efl: -1 / nu, bfl: -y / nu };
+}
+
+// Rays landing on a screen, in its frame: height, slope, and where the last leg started.
+function landings(scene, el) {
+  const hits = [];
+  for (const ray of scene.rays) {
+    if (ray.screen?.el !== el) continue;
+    const [start, end] = ray.points.slice(-2).map(p => toLocal(ray.screen, ...p));
+    const [dx, dy] = turnIn(ray.screen, ray.dx, ray.dy);
+    hits.push({ y: end[1], slope: dy / dx, from: start[0], forward: dx > 0 });
+  }
+  return hits;
+}
+
+function spread(hits) {
+  const ys = hits.map(h => h.y), mean = ys.reduce((a, b) => a + b, 0) / ys.length;
+  return { mean, full: Math.max(...ys) - Math.min(...ys), rms: Math.sqrt(ys.reduce((a, y) => a + (y - mean) ** 2, 0) / ys.length) };
+}
+
+// How far to move a screen along its normal for the smallest RMS spread, or null.
+function bestFocus(hits) {
+  if (hits.length < 2) return null;
+  const mean = key => hits.reduce((a, h) => a + h[key], 0) / hits.length;
+  const y = mean('y'), s = mean('slope');
+  const variance = hits.reduce((a, h) => a + (h.slope - s) ** 2, 0);
+  if (variance < 1e-10) return null;
+  const move = -hits.reduce((a, h) => a + (h.y - y) * (h.slope - s), 0) / variance;
+  return hits.every(h => h.forward ? move > h.from : move < h.from) ? move : null;
+}
+
+// ---------- State ----------
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), ctx = canvas.getContext('2d');
+const STORE = 'ray-diagram';
+let elements = [], selected = null, scene = { objects: [], rays: [], missing: new Set() };
+let view = { x: 0, y: 0, scale: 4 }; // centre in mm, pixels per mm
+let past = [], future = [], current = '[]', note = '';
+
+function load(json) {
+  elements = JSON.parse(json).filter(el => TYPES[el.type]);
+  selected = null;
+  note = '';
+}
+
+// Records a finished change for undo and for the next visit.
+function commit() {
+  const next = JSON.stringify(elements);
+  if (next !== current) {
+    past.push(current);
+    if (past.length > 100) past.shift();
+    future = [];
+    current = next;
+  }
+  remember();
+}
+
+function remember() {
+  try { localStorage.setItem(STORE, current); } catch { /* storage is blocked: carry on without it */ }
+  $('undo').disabled = !past.length;
+  $('redo').disabled = !future.length;
+}
+
+function step(from, to) {
+  if (!from.length) return;
+  to.push(current);
+  const index = elements.indexOf(selected);
+  current = from.pop();
+  load(current);
+  selected = elements[index] ?? null;
+  remember();
+  refresh();
+}
+
+// ---------- Grid ----------
+const grid = { shown: true, snap: false, spacing: 5 };
+const snapped = value => grid.snap ? round(value, grid.spacing) : value;
+// The gap to leave between new elements: at least 15 mm, in whole grid squares when snapping.
+const gapBetween = () => grid.snap ? round(Math.ceil(15 / grid.spacing) * grid.spacing, 1e-6) : 15;
+
+function drawGrid(w, h) {
+  let gap = grid.spacing;
+  while (gap * view.scale < 7) gap *= 10; // too fine to see at this zoom
+  const [x0, y1] = toScene(0, 0), [x1, y0] = toScene(w, h);
+  ctx.strokeStyle = colour('--field'); ctx.lineWidth = 1;
+  for (const strong of [false, true]) {
+    ctx.beginPath();
+    for (let i = Math.ceil(x0 / gap); i * gap <= x1; i++) if ((i % 10 === 0) === strong) {
+      const x = toScreen([i * gap, 0])[0]; ctx.moveTo(x, 0); ctx.lineTo(x, h);
+    }
+    for (let i = Math.ceil(y0 / gap); i * gap <= y1; i++) if ((i % 10 === 0) === strong) {
+      const y = toScreen([0, i * gap])[1]; ctx.moveTo(0, y); ctx.lineTo(w, y);
+    }
+    ctx.globalAlpha = strong ? 0.45 : 0.2;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- Drawing ----------
+const colour = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const toScreen = ([x, y]) => [canvas.clientWidth / 2 + (x - view.x) * view.scale, canvas.clientHeight / 2 - (y - view.y) * view.scale];
+const toScene = (px, py) => [view.x + (px - canvas.clientWidth / 2) / view.scale, view.y - (py - canvas.clientHeight / 2) / view.scale];
+
+// Approximate colour of a wavelength, adjusted to stay visible on the background.
+function rayColour(nm) {
+  const ramp = (a, b) => Math.min(1, Math.max(0, (nm - a) / (b - a)));
+  let rgb = [ramp(510, 580) + 0.6 * (1 - ramp(400, 440)), ramp(440, 490) * (1 - ramp(580, 645)), 1 - ramp(490, 510)];
+  const luminance = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2];
+  if (dark.matches) rgb = rgb.map(c => c + (1 - c) * Math.max(0, 0.45 - luminance));
+  else rgb = rgb.map(c => c * Math.min(1, 0.42 / luminance));
+  return `rgb(${rgb.map(c => Math.round(255 * Math.min(1, c))).join(' ')})`;
+}
+
+function path(points, close) {
+  ctx.beginPath();
+  for (const p of points) ctx.lineTo(...toScreen(p));
+  if (close) ctx.closePath();
+}
+
+// Where an element's rotation handle sits, in pixels.
+function handleAt(o) {
+  const along = isSource(o.el);
+  const points = [...o.regions.flatMap(r => r.outline), ...(o.line ?? [])];
+  const reach = along ? 0 : Math.max(...points.map(p => p[1]));
+  const [x, y] = toScreen(toWorld(o, 0, reach)), [ux, uy] = turnOut(o, along ? 1 : 0, along ? 0 : 1);
+  const gap = along ? 48 : 26;
+  return [x + ux * gap, y - uy * gap];
+}
+
+function draw(forImage = false) {
+  const ratio = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+    canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+  }
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.fillStyle = colour('--surface');
+  ctx.fillRect(0, 0, w, h);
+  const ink = colour('--text'), muted = colour('--muted'), heading = colour('--heading');
+
+  if (grid.shown) drawGrid(w, h);
+
+  // Optical axis
+  const axis = toScreen([0, 0])[1];
+  ctx.strokeStyle = colour('--field'); ctx.lineWidth = 1; ctx.setLineDash([10, 4, 2, 4]);
+  ctx.beginPath(); ctx.moveTo(0, axis); ctx.lineTo(w, axis); ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (const o of scene.objects) for (const r of o.regions) {
+    path(r.outline.map(p => toWorld(o, ...p)), true);
+    const n = glassIndex(r.glass, D_LINE) || 2.5;
+    ctx.globalAlpha = Math.min(0.45, 0.12 + (n - 1.4) * 0.35);
+    ctx.fillStyle = dark.matches ? '#7fb2e5' : '#5b93cc';
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.lineWidth = 1.1; ctx.lineJoin = 'round';
+  for (const ray of scene.rays) {
+    ctx.strokeStyle = rayColour(ray.nm);
+    path(ray.points);
+    ctx.stroke();
+  }
+
+  for (const o of scene.objects) {
+    const active = o.el === selected && !forImage;
+    ctx.strokeStyle = active ? heading : ink;
+    ctx.lineWidth = active ? 2.5 : 1.3;
+    for (const r of o.regions) { path(r.outline.map(p => toWorld(o, ...p)), true); ctx.stroke(); }
+    if (o.el.type === 'mirror') {
+      const back = turnOut(o, 1, 0), slant = turnOut(o, 0.7, -0.7);
+      const line = o.line.map(p => toScreen(toWorld(o, ...p)));
+      const length = o.el.diameter * view.scale, every = Math.max(1, Math.ceil(48 * 6 / length));
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      line.forEach(([x, y], i) => { if (i % every === 0) { ctx.moveTo(x + back[0], y - back[1]); ctx.lineTo(x + slant[0] * 9, y - slant[1] * 9); } });
+      ctx.stroke();
+      ctx.lineWidth = active ? 3.5 : 2.5;
+    }
+    if (o.line && o.el.type !== 'point') {
+      if (o.el.type === 'screen') ctx.lineWidth = active ? 4.5 : 3;
+      path(o.line.map(p => toWorld(o, ...p)));
+      ctx.stroke();
+    }
+    if (isSource(o.el)) {
+      const [x, y] = toScreen([o.el.x, o.el.y]);
+      ctx.fillStyle = active ? heading : ink;
+      ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill();
+    }
+    if (active) {
+      const [x, y] = handleAt(o);
+      ctx.lineWidth = 2; ctx.fillStyle = colour('--accent');
+      ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.stroke();
+    }
+  }
+  // Elements with a problem have no shape to draw, so mark where they are.
+  ctx.strokeStyle = ctx.fillStyle = colour('--error'); ctx.lineWidth = 1.5;
+  if (!forImage) for (const el of elements) if (problemWith(el)) {
+    const [x, y] = toScreen([el.x, el.y]);
+    ctx.setLineDash([4, 3]); ctx.strokeRect(x - 14, y - 14, 28, 28); ctx.setLineDash([]);
+    ctx.font = '600 16px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', x, y + 6);
+  }
+
+  // Scale bar
+  const target = 120 / view.scale, power = 10 ** Math.floor(Math.log10(target));
+  const length = [5, 2, 1].find(m => m * power <= target) * power, px = length * view.scale;
+  ctx.strokeStyle = ctx.fillStyle = muted; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(16, h - 24); ctx.lineTo(16, h - 16); ctx.lineTo(16 + px, h - 16); ctx.lineTo(16 + px, h - 24); ctx.stroke();
+  ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(`${+length.toPrecision(1)} mm`, 22, h - 22);
+}
+
+function fit() {
+  const points = [];
+  for (const el of elements) points.push([el.x, el.y]);
+  for (const o of scene.objects) for (const p of [...o.regions.flatMap(r => r.outline), ...(o.line ?? [])]) points.push(toWorld(o, ...p));
+  if (!points.length) points.push([-60, -30], [60, 30]);
+  const [xs, ys] = [0, 1].map(i => points.map(p => p[i]));
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  view = {
+    x: (x0 + x1) / 2, y: (y0 + y1) / 2,
+    scale: Math.min((canvas.clientWidth - 90) / Math.max(x1 - x0, 20), (canvas.clientHeight - 130) / Math.max(y1 - y0, 20)),
+  };
+  view.scale = Math.max(view.scale, 0.02);
+  draw();
+}
+
+function zoom(factor, px = canvas.clientWidth / 2, py = canvas.clientHeight / 2) {
+  const [x, y] = toScene(px, py);
+  view.scale = Math.min(2000, Math.max(0.02, view.scale * factor));
+  const [x2, y2] = toScene(px, py);
+  view.x += x - x2; view.y += y - y2;
+  draw();
+}
+
+// ---------- Side panel ----------
+const nameOf = el => {
+  const same = elements.filter(e => e.type === el.type);
+  return TYPES[el.type].name + (same.length > 1 ? ` ${same.indexOf(el) + 1}` : '');
+};
+const create = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+
+function showList() {
+  $('empty').hidden = elements.length > 0;
+  $('list').replaceChildren(...elements.map(el => {
+    const button = create('button', { textContent: nameOf(el), onclick: () => select(el) });
+    button.setAttribute('aria-pressed', el === selected);
+    return create('li', {}, button);
+  }));
+}
+
+function showPanel() {
+  const panel = $('panel');
+  panel.replaceChildren();
+  if (!selected) return;
+  const el = selected, type = TYPES[el.type];
+  const fields = create('div', { className: 'fields' });
+  for (const key of ['x', 'y', 'angle', ...type.fields]) {
+    const f = FIELD[key], id = 'field-' + key;
+    let input;
+    if (f.options || f.glass) {
+      input = create('select', { id });
+      for (const [value, text] of f.options ? Object.entries(f.options) : [...Object.keys(MATERIALS), CUSTOM].map(m => [m, m])) input.add(new Option(text, value));
+      input.value = el[key];
+    } else {
+      input = create('input', { id, type: 'number', step: f.step ?? 'any', placeholder: f.blank ?? '' });
+      input.value = f.blank && !el[key] ? '' : el[key];
+    }
+    input.addEventListener('input', () => {
+      const number = input.valueAsNumber;
+      if (input.tagName === 'SELECT') el[key] = input.value;
+      else if (key === 'x' || key === 'y' || key === 'angle') { if (!Number.isFinite(number)) return; el[key] = number; }
+      else el[key] = f.blank && input.value === '' && !input.validity.badInput ? 0 : number;
+      note = '';
+      retrace();
+    });
+    input.addEventListener('change', commit);
+    fields.append(create('div', { id: 'row-' + key, className: f.wide ? 'wide' : '' }, create('label', { htmlFor: id, textContent: f.label }), input));
+  }
+  const actions = create('div', { className: 'actions' });
+  if (el.type === 'screen') actions.append(create('button', { textContent: 'Move to best focus', onclick: focusScreen }));
+  actions.append(
+    create('button', { textContent: 'Duplicate', onclick: () => add({ ...el, x: el.x + gapBetween() }) }),
+    create('button', { textContent: 'Delete', onclick: remove }));
+  panel.append(create('h2', { textContent: nameOf(el) }), fields, create('p', { className: 'problem', id: 'problem' }), create('dl', { id: 'facts' }), actions);
+  if (type.hint) panel.append(create('p', { className: 'hint', textContent: type.hint }));
+}
+
+function facts(el) {
+  const mm = (v, places = 2) => Number.isNaN(v) ? 'No data' : Math.abs(v) > 99999 ? 'None' : `${v.toFixed(places).replace(/^-(0\.?0*)$/, '$1')} mm`;
+  if (el.type === 'lens' || el.type === 'doublet') {
+    const lamp = elements.find(e => isSource(e) && !problemWith(e));
+    const nm = lamp?.light === 'single' ? lamp.nm : D_LINE, { efl, bfl } = paraxial(el, nm);
+    return [[`Focal length at ${nm} nm`, mm(efl)], ['Back focal length', mm(bfl)]];
+  }
+  if (el.type === 'mirror') return [['Focal length', mm(el.radius ? -el.radius / 2 : Infinity)]];
+  if (el.type === 'screen') {
+    const hits = landings(scene, el);
+    if (!hits.length) return [['Rays landing', '0']];
+    const { mean, full, rms } = spread(hits);
+    return [['Rays landing', hits.length], ['Full width', mm(full, 4)], ['RMS spread', mm(rms, 4)], ['Average height', mm(mean, 3)]];
+  }
+  return [];
+}
+
+function updatePanel() {
+  if (!selected) return;
+  for (const key of ['x', 'y', 'angle', ...TYPES[selected.type].fields]) {
+    const input = $('field-' + key);
+    if (input !== document.activeElement && input.type === 'number' && Number.isFinite(selected[key]))
+      input.value = FIELD[key].blank && !selected[key] ? '' : selected[key];
+    $('row-' + key).hidden = Boolean(FIELD[key].when && !FIELD[key].when(selected));
+  }
+  const problem = problemWith(selected), rows = problem ? [] : facts(selected);
+  $('problem').textContent = problem;
+  $('problem').hidden = !problem;
+  $('facts').hidden = !rows.length;
+  $('facts').replaceChildren(...rows.flatMap(([k, v]) => [create('dt', { textContent: k }), create('dd', { textContent: v })]));
+}
+
+function retrace() {
+  scene = traceScene(elements);
+  const messages = [];
+  if (note) messages.push(note);
+  if (scene.missing.size) messages.push(`No index data for ${[...scene.missing].join(', ')} at some of these wavelengths, so those rays stop there.`);
+  if ($('message').textContent !== messages.join(' ')) $('message').textContent = messages.join(' ');
+  updatePanel();
+  draw();
+}
+
+function refresh() { showList(); showPanel(); retrace(); }
+
+function select(el) {
+  if (el === selected) return;
+  selected = el;
+  note = '';
+  refresh();
+}
+
+function add(el) {
+  while (elements.some(e => Math.hypot(e.x - el.x, e.y - el.y) < 5)) el.x = round(el.x + gapBetween(), 1e-6);
+  elements.push(el);
+  selected = el;
+  note = '';
+  commit();
+  refresh();
+}
+
+function remove() {
+  if (!selected) return;
+  elements = elements.filter(el => el !== selected);
+  selected = null;
+  note = '';
+  commit();
+  refresh();
+  canvas.focus();
+}
+
+const round = (value, unit) => +(Math.round(value / unit) * unit).toFixed(6);
+
+function focusScreen() {
+  const el = selected, object = scene.objects.find(o => o.el === el);
+  const move = object ? bestFocus(landings(scene, el)) : null;
+  if (move === null) note = 'The rays reaching this screen don’t come to a focus after the last surface.';
+  else {
+    const [x, y] = toWorld(object, move, 0);
+    el.x = round(x, 0.0001); el.y = round(y, 0.0001);
+    note = '';
+    commit();
+  }
+  retrace();
+}
+
+// ---------- Mouse, touch and keyboard ----------
+const pointers = new Map();
+let drag = null;
+const position = e => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
+
+function toSegment([px, py], [ax, ay], [bx, by]) {
+  const ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * ex + (py - ay) * ey) / (ex * ex + ey * ey || 1)));
+  return Math.hypot(px - ax - t * ex, py - ay - t * ey);
+}
+
+function elementAt(p, reach) {
+  const thin = scene.objects.filter(o => o.line).map(o => {
+    const line = o.line.map(q => toScreen(toWorld(o, ...q)));
+    return { el: o.el, distance: Math.min(...line.slice(1).map((q, i) => toSegment(p, line[i], q))) };
+  }).concat(elements.filter(problemWith).map(el => {
+    const [x, y] = toScreen([el.x, el.y]);
+    return { el, distance: Math.max(0, Math.hypot(p[0] - x, p[1] - y) - 14) };
+  })).filter(c => c.distance < reach).sort((a, b) => a.distance - b.distance);
+  if (thin.length) return thin[0].el;
+  const at = toScene(...p);
+  const solid = scene.objects.filter(o => o.regions.some(r => r.contains(...toLocal(o, ...at))));
+  if (solid.length) return solid.at(-1).el;
+  // Thin lenses are hard to hit exactly, so accept a near miss.
+  return scene.objects.find(o => o.regions.some(r => {
+    const line = r.outline.map(q => toScreen(toWorld(o, ...q)));
+    return line.some((q, i) => toSegment(p, q, line[(i + 1) % line.length]) < reach);
+  }))?.el ?? null;
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button) return;
+  const p = position(e);
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, p);
+  if (pointers.size === 2) { if (drag?.el) commit(); drag = { pinch: true }; return; }
+  if (pointers.size > 2) return;
+  const reach = e.pointerType === 'touch' ? 20 : 9;
+  const object = scene.objects.find(o => o.el === selected);
+  if (object) {
+    const [x, y] = handleAt(object);
+    if (Math.hypot(p[0] - x, p[1] - y) < reach + 4) { drag = { el: selected, turn: true }; return; }
+  }
+  const el = elementAt(p, reach), [x, y] = toScene(...p);
+  drag = el ? { el, dx: el.x - x, dy: el.y - y, from: p } : { pan: p, from: p };
+  if (el) select(el);
+});
+
+canvas.addEventListener('pointermove', e => {
+  const p = position(e);
+  if (!pointers.has(e.pointerId)) {
+    if (e.pointerType === 'mouse') canvas.style.cursor = elementAt(p, 9) ? 'move' : '';
+    return;
+  }
+  const before = [...pointers.values()];
+  pointers.set(e.pointerId, p);
+  if (!drag) return;
+  if (drag.pinch) {
+    if (before.length !== 2) return;
+    const after = [...pointers.values()];
+    const middle = ([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], gap = ([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const m0 = middle(before), m1 = middle(after);
+    view.x -= (m1[0] - m0[0]) / view.scale; view.y += (m1[1] - m0[1]) / view.scale;
+    zoom(gap(after) / Math.max(1, gap(before)), ...m1);
+    return;
+  }
+  // Ignore the small wobble of a click.
+  if (drag.from && !drag.moved && Math.hypot(p[0] - drag.from[0], p[1] - drag.from[1]) < 4) return;
+  drag.moved = true;
+  if (drag.pan) {
+    view.x -= (p[0] - drag.pan[0]) / view.scale; view.y += (p[1] - drag.pan[1]) / view.scale;
+    drag.pan = p;
+    draw();
+    return;
+  }
+  const { el } = drag, [x, y] = toScene(...p);
+  if (drag.turn) {
+    const [cx, cy] = toScreen([el.x, el.y]);
+    let angle = Math.atan2(cy - p[1], p[0] - cx) * 180 / Math.PI - (isSource(el) ? 0 : 90);
+    angle = round(angle, e.shiftKey ? 15 : 0.5);
+    el.angle = angle <= -180 ? angle + 360 : angle;
+  } else {
+    const unit = 10 ** Math.min(0, Math.floor(Math.log10(3 / view.scale)));
+    el.x = grid.snap ? snapped(x + drag.dx) : round(x + drag.dx, unit);
+    el.y = grid.snap ? snapped(y + drag.dy) : round(y + drag.dy, unit);
+    if (!grid.snap && Math.abs(el.y) * view.scale < 6) el.y = 0; // snap to the axis
+  }
+  note = '';
+  retrace();
+});
+
+function release(e) {
+  if (!pointers.delete(e.pointerId)) return;
+  if (drag?.el && drag.moved) commit();
+  if (drag?.pan && !drag.moved && e.type === 'pointerup') select(null);
+  drag = null;
+}
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), ...position(e)); }, { passive: false });
+
+canvas.addEventListener('keydown', e => {
+  const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  if (!selected) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); }
+  if (move) {
+    e.preventDefault();
+    const onGrid = grid.snap && !e.shiftKey, by = onGrid ? grid.spacing : e.shiftKey ? 0.1 : 1;
+    ['x', 'y'].forEach((key, i) => {
+      if (move[i]) selected[key] = onGrid ? snapped(selected[key] + move[i] * by) : round(selected[key] + move[i] * by, 0.0001);
+    });
+    note = '';
+    commit();
+    retrace();
+  }
+});
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.target.tagName === 'INPUT') return;
+  const key = e.key.toLowerCase();
+  if (key === 'z' && !e.shiftKey) { e.preventDefault(); step(past, future); }
+  if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); step(future, past); }
+});
+
+// ---------- Toolbar ----------
+for (const name of Object.keys(PRESETS)) {
+  $('add').append(create('button', { textContent: name, onclick: () => {
+    const [, top] = toScene(0, 0), [, bottom] = toScene(0, canvas.clientHeight);
+    add(make(name, snapped(round(view.x, 1)), top > 0 && bottom < 0 ? 0 : snapped(round(view.y, 1))));
+  } }));
+}
+function openExample(name) { load(JSON.stringify(EXAMPLES[name]())); commit(); refresh(); fit(); }
+for (const name of Object.keys(EXAMPLES)) $('example').add(new Option(name));
+$('example').addEventListener('change', e => { if (e.target.value) openExample(e.target.value); e.target.value = ''; });
+$('undo').onclick = () => step(past, future);
+$('redo').onclick = () => step(future, past);
+$('clear').onclick = () => { load('[]'); commit(); refresh(); };
+$('in').onclick = () => zoom(1.3);
+$('out').onclick = () => zoom(1 / 1.3);
+$('fit').onclick = fit;
+$('save').onclick = () => {
+  draw(true);
+  canvas.toBlob(blob => {
+    const link = create('a', { href: URL.createObjectURL(blob), download: 'ray-diagram.png' });
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+  draw();
+};
+addEventListener('pagehide', commit);
+
+function readGrid() {
+  grid.shown = $('grid').checked;
+  grid.snap = $('snap').checked;
+  if ($('spacing').valueAsNumber >= 0.01) grid.spacing = $('spacing').valueAsNumber;
+  try { localStorage.setItem(STORE + '-grid', JSON.stringify(grid)); } catch { /* not kept */ }
+  draw();
+}
+for (const id of ['grid', 'snap', 'spacing']) $(id).addEventListener('input', readGrid);
+$('spacing').addEventListener('change', () => { $('spacing').value = grid.spacing; });
+
+new ResizeObserver(() => draw()).observe(canvas);
+dark.addEventListener('change', () => draw());
+
+// ---------- Start ----------
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE + '-grid'));
+  if (saved?.spacing >= 0.01) {
+    Object.assign(grid, saved);
+    $('grid').checked = grid.shown; $('snap').checked = grid.snap; $('spacing').value = grid.spacing;
+  }
+} catch { /* use the defaults */ }
+try { load(localStorage.getItem(STORE) ?? '[]'); } catch { elements = []; }
+if (elements.length) { current = JSON.stringify(elements); refresh(); fit(); }
+else { openExample(Object.keys(EXAMPLES)[0]); past = []; }
+remember();
+</script>
+</body>
+</html>

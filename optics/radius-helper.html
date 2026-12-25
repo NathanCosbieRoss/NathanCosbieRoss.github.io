@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radius helper</title>
+<meta name="description" content="Turn a spherometer or test plate reading into a radius, and check it against the drawing.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+    --glass: #a9c4e6; --good: #18703a; --unsure: #8a5a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+      --glass: #48658c; --good: #7fd49a; --unsure: #f0c060;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; align-items: end; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  :focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; max-width: 85ch; }
+  .message { color: var(--error); font-weight: 500; margin-top: 14px; }
+  .table { overflow-x: auto; margin-top: 18px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  th, td { padding: 8px 10px; text-align: right; border-top: 1px solid var(--border); }
+  th { font-size: 13px; font-weight: 400; color: var(--muted); }
+  thead th { border-top: 0; }
+  th:first-child { text-align: left; padding-left: 0; }
+  tbody th { white-space: normal; font-size: 15px; color: var(--text); }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  .grid > .wide { grid-column: span 2; }
+  @media (max-width: 440px) { .grid > .wide { grid-column: auto; } }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .buttons button { min-height: 40px; padding: 4px 16px; font: inherit; cursor: pointer; color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px; }
+  .buttons button[aria-pressed=true] { background: var(--brand); color: #fff; }
+  svg { display: block; width: 100%; max-width: 420px; margin: 18px auto 0; }
+  svg text { font-size: 13px; fill: var(--muted); }
+  .verdict { font-size: 18px; font-weight: 600; margin-bottom: 14px; }
+  .good { color: var(--good); } .bad { color: var(--error); } .unsure { color: var(--unsure); }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  .case + .case { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+  .case h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 19px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  #results .message { margin: 0; }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Optics tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+  <h1>Radius helper</h1>
+  <p>Turn a spherometer or test plate reading into a radius, and check it against the drawing</p>
+</div></header>
+
+<main>
+  <form id="form">
+  <section>
+    <h2>What the drawing asks for</h2>
+    <div class="grid">
+      <label>Surface<select id="shape"><option value="convex">Convex</option><option value="concave">Concave</option></select></label>
+      <label>Radius (mm)<input id="nominal" type="number" step="any" min="0" value="100" placeholder="Flat"></label>
+      <label>Radius tolerance (±)<input id="tolerance" type="number" step="any" min="0" value="0.3" placeholder="None"></label>
+      <label>Tolerance unit<select id="unit"><option value="mm">mm</option><option value="percent">% of radius</option><option value="fringes">Fringes</option></select></label>
+      <label>Clear diameter (mm)<input id="clear" type="number" step="any" min="0" value="40"></label>
+    </div>
+    <p class="hint">Enter the radius without a sign, or leave it blank for a flat surface. A tolerance in fringes is the power allowed across the clear diameter at 546.1 nm, which is A in the ISO 10110 callout 3/A(B).</p>
+  </section>
+
+  <section>
+    <h2>What you measured</h2>
+    <div class="buttons" id="method" role="group" aria-label="Measured with">
+      <button type="button" value="spherometer">Spherometer</button><button type="button" value="plate">Test plate</button>
+    </div>
+    <div data-method="spherometer">
+      <div class="grid">
+        <label class="wide">Spherometer type<select id="foot">
+          <option value="ring">Ring with a sharp edge</option><option value="balls">Ring of balls</option><option value="legs">Three pointed legs</option></select></label>
+        <label><span id="size-label"></span><input id="size" type="number" step="any" min="0" value="30"></label>
+        <label data-foot="balls">Ball diameter (mm)<input id="ball" type="number" step="any" min="0" value="5"></label>
+      </div>
+      <div class="grid">
+        <label>Reading on a flat (mm)<input id="zero" type="number" step="any" value="0"></label>
+        <label>Reading on the part (mm)<input id="reading" type="number" step="any" value="1.13"></label>
+        <label>Reading uncertainty (± mm)<input id="reading-error" type="number" step="any" min="0" value="0.001"></label>
+        <label><span id="size-error-label"></span><input id="size-error" type="number" step="any" min="0" value="0.01"></label>
+      </div>
+      <p class="hint" id="foot-hint"></p>
+    </div>
+    <div data-method="plate">
+      <div class="grid">
+        <label>Test plate radius (mm)<input id="plate" type="number" step="any" min="0" value="100" placeholder="Flat"></label>
+        <label>Rings, centre to edge<input id="rings" type="number" step="any" min="0" value="3"></label>
+        <label>Diameter the rings cover (mm)<input id="covered" type="number" step="any" min="0" value="40"></label>
+        <label>Lamp wavelength (nm)<input id="lamp" type="number" step="any" min="0" value="546.1"></label>
+        <label class="wide">When you press gently on the centre, the rings<select id="contact">
+          <option value="centre">Move outward (touching at the centre)</option><option value="edge">Move inward (touching at the edge)</option><option value="unknown">I’m not sure, show both</option></select></label>
+        <label>Plate radius uncertainty (± mm)<input id="plate-error" type="number" step="any" min="0" placeholder="None"></label>
+        <label>Ring count uncertainty (±)<input id="rings-error" type="number" step="any" min="0" value="0.25"></label>
+      </div>
+      <p class="hint">Enter the measured radius of the plate, not the one engraved on it if they differ. If the rings are oval, count along the long and short axes and enter the average. Lowering your eye moves the rings the same way as pressing on the centre.</p>
+    </div>
+    <svg id="picture" viewBox="0 0 420 170" role="img"></svg>
+  </section>
+  </form>
+
+  <section>
+    <h2>Result</h2>
+    <div id="results" role="status"></div>
+    <p class="hint">A positive error means the radius is longer than the drawing, so the surface is flatter. The error in fringes is at 546.1 nm across the clear diameter.</p>
+  </section>
+
+  <section id="setup-section">
+    <h2 id="setup-title"></h2>
+    <dl class="results" id="setup"></dl>
+  </section>
+
+  <footer>
+    Ball correction as in the <a href="https://wp.optics.arizona.edu/jcwyant/wp-content/uploads/sites/13/2016/08/OPT513Lab04-AdditionalNotes.pdf">University of Arizona optical testing notes</a>. Fringe size from <a href="https://cdn.standards.iteh.ai/samples/42362/31fa7cfd527c4bd58d500c06e15ab7c1/ISO-10110-5-2007.pdf">ISO 10110-5</a>. Uncertainties are combined as a root sum of squares and cover only the ones you enter.
+  </footer>
+</main>
+
+<script>
+// Every surface is held as a curvature in 1/mm, positive when it curves the way the drawing says.
+// That keeps flats simple: their curvature is 0.
+const FRINGE = 546.1e-6 / 2; // mm of height
+const sagOf = (c, half) => c * half * half / (1 + Math.sqrt(1 - (c * half) ** 2));
+
+// Gap in mm at the edge between a surface and a reference touching it at the centre, measured
+// square to the reference. Positive when the surface is more strongly curved. Exact for spheres.
+function gapAtEdge(c, reference, half) {
+  const s = sagOf(reference, half), k = half * half + s * s;
+  // Distance from the edge point to the surface: √(h² + (R − s)²) − R, written to stay accurate for long radii.
+  return (c * k - 2 * s) / (1 + Math.sqrt(Math.max(0, 1 + c * (c * k - 2 * s))));
+}
+// The reverse: curvature of a surface with this gap to the reference.
+function curvatureFromGap(gap, reference, half) {
+  const s = sagOf(reference, half);
+  return 2 * (s + gap) / (half * half + s * s - gap * gap);
+}
+
+// Curvature from a spherometer. half is the radius of the contact circle (of the ball centres for balls).
+function curvatureFromSag(sag, half, ballRadius, convex) {
+  const c = 2 * sag / (half * half + sag * sag); // surface through the contact points or ball centres
+  return c / (1 + (convex ? -1 : 1) * ballRadius * c);
+}
+function sagFromCurvature(c, half, ballRadius, convex) {
+  return sagOf(c / (1 + (convex ? 1 : -1) * ballRadius * c), half);
+}
+
+const $ = id => document.getElementById(id);
+const number = id => { const v = $(id).valueAsNumber; return Number.isFinite(v) ? v : null; };
+let method = 'spherometer';
+
+function readDrawing() {
+  const radius = number('nominal'), tolerance = number('tolerance'), clear = number('clear'), unit = $('unit').value;
+  if (radius !== null && radius <= 0) return { problem: 'Enter the drawing radius as a positive number, or leave it blank for a flat surface.' };
+  if (!(clear > 0)) return { problem: 'Enter the clear diameter.' };
+  if (radius && clear > 2 * radius) return { problem: 'The clear diameter can’t be more than twice the drawing radius.' };
+  if (tolerance !== null && tolerance < 0) return { problem: 'Enter the tolerance as a positive number.' };
+  if (tolerance !== null && !radius && unit !== 'fringes') return { problem: 'A flat surface needs its tolerance in fringes.' };
+  return { radius, c: radius ? 1 / radius : 0, half: clear / 2, convex: $('shape').value === 'convex', tolerance, unit };
+}
+
+// Each measurement gives curvature() from a list of values, the values, and an uncertainty for each value.
+function readSpherometer(drawing) {
+  const foot = $('foot').value, size = number('size'), reading = number('reading'), ball = foot === 'balls' ? number('ball') : 0;
+  if (!(size > 0)) return { problem: `Enter the ${foot === 'legs' ? 'distance between the legs' : 'ring diameter'}.` };
+  if (reading === null) return { problem: 'Enter the reading on the part.' };
+  if (ball === null || ball < 0) return { problem: 'Enter the ball diameter.' };
+  const errors = [number('reading-error') ?? 0, number('size-error') ?? 0];
+  if (Math.min(...errors) < 0) return { problem: 'Uncertainties can’t be negative.' };
+  const toHalf = foot === 'legs' ? 1 / Math.sqrt(3) : 1 / 2; // legs stand on a circle of radius side/√3
+  const sag = Math.abs(reading - (number('zero') ?? 0));
+  if (sag >= size * toHalf) return { problem: 'The two readings are too far apart for a spherometer this size. Check the readings and that both are in mm.' };
+  const curvature = ([s, d]) => curvatureFromSag(s, d * toHalf, ball / 2, drawing.convex);
+  if (!(curvature([sag, size]) >= 0)) return { problem: 'These readings don’t fit a surface with balls this large. Check the ball diameter.' };
+  const expected = c => sagFromCurvature(c, size * toHalf, ball / 2, drawing.convex);
+  return { cases: [{ curvature, values: [sag, size], errors }], setup: [
+    ['Sag expected from the drawing', withUnit(expected(drawing.c), 4, 'mm')],
+    ...(drawing.radius ? [['0.001 mm of sag changes the radius by', withUnit(Math.abs(1 / curvature([expected(drawing.c) + 0.001, size]) - drawing.radius), 3, 'mm')]] : []),
+  ] };
+}
+
+function readPlate(drawing) {
+  const radius = number('plate'), rings = number('rings'), covered = number('covered'), lamp = number('lamp'), contact = $('contact').value;
+  if (radius !== null && radius <= 0) return { problem: 'Enter the plate radius as a positive number, or leave it blank for a flat plate.' };
+  if (rings === null || rings < 0) return { problem: 'Enter the number of rings from the centre to the edge.' };
+  if (!(covered > 0)) return { problem: 'Enter the diameter the rings cover.' };
+  if (radius && covered > 2 * radius) return { problem: 'The rings can’t cover more than twice the plate radius.' };
+  if (!(lamp > 0)) return { problem: 'Enter the wavelength of the lamp.' };
+  const errors = [number('rings-error') ?? 0, number('plate-error') ?? 0];
+  if (Math.min(...errors) < 0) return { problem: 'Uncertainties can’t be negative.' };
+  if (!radius && errors[1]) return { problem: 'A flat plate has no radius uncertainty. Clear that box.' };
+  if (radius && errors[1] >= radius / 2) return { problem: 'The plate radius uncertainty is too large.' };
+  const half = covered / 2, fringe = lamp * 1e-6 / 2, plate = radius ?? Infinity;
+  // Touching at the centre, a convex part is more strongly curved than its plate and a concave part less.
+  const make = touching => {
+    const sign = (touching === 'centre') === drawing.convex ? 1 : -1;
+    return { touching, values: [rings, plate], errors, curvature: ([n, r]) => curvatureFromGap(sign * n * fringe, 1 / Math.max(r, half), half) };
+  };
+  const cases = (contact === 'unknown' ? ['centre', 'edge'] : [contact]).map(make);
+  const setup = [];
+  if (covered <= 2 / drawing.c) {
+    const gap = gapAtEdge(drawing.c, 1 / plate, half), n = Math.abs(gap / fringe);
+    setup.push(['Rings if the part matches the drawing', `${+n.toFixed(2)}${n < 0.005 ? '' : ` <small>touching at the ${gap > 0 === drawing.convex ? 'centre' : 'edge'}</small>`}`]);
+  }
+  if (radius) setup.push(['One ring changes the radius by', withUnit(Math.abs(1 / curvatureFromGap(fringe, 1 / radius, half) - radius), 3, 'mm')]);
+  return { cases, setup };
+}
+
+// Curvature, with every uncertainty worked through separately and then combined.
+function evaluate({ curvature, values, errors }) {
+  const c = curvature(values);
+  const spread = Math.hypot(...errors.map((error, i) => {
+    if (!error) return 0;
+    const at = delta => curvature(values.map((v, j) => j === i ? v + delta : v));
+    return (at(error) - at(-error)) / 2;
+  }));
+  return { c, low: c - spread, high: c + spread };
+}
+
+const decimals = (value, places) => value.toLocaleString('en-GB', { minimumFractionDigits: places, maximumFractionDigits: places, useGrouping: false });
+const withUnit = (value, places, unit) => `${decimals(value, places)} <small>${unit}</small>`;
+const signed = (value, places) => { const text = decimals(Math.abs(value), places); return (+text === 0 ? '' : value < 0 ? '−' : '+') + text; };
+const opposite = { convex: 'concave', concave: 'convex' };
+
+function report(measured, drawing) {
+  const { c, low, high } = evaluate(measured), { radius, half, tolerance, unit } = drawing;
+  const shape = $('shape').value;
+  // Longer than the drawing is positive, so fringes take the opposite sign to the extra curvature.
+  const fringesOff = at => Math.abs(at * half) > 1 ? NaN : -gapAtEdge(at, drawing.c, half) / FRINGE;
+  const rows = [];
+  const flat = Math.abs(c) < 1e-9, crossesFlat = low <= 1e-9 && high >= -1e-9;
+  const placesFor = r => r >= 10000 ? 0 : r >= 1000 ? 1 : 3;
+  if (flat) rows.push(['Measured radius', 'Flat']);
+  else {
+    const r = Math.abs(1 / c), places = placesFor(r);
+    rows.push([`Measured radius${c < 0 ? `, ${opposite[shape]}` : ''}`, withUnit(r, places, 'mm')]);
+    if (high > low) rows.push(['Uncertainty', crossesFlat ? '<small>Could be flat</small>' : `± ${withUnit(Math.abs(1 / low - 1 / high) / 2, places, 'mm')}`]);
+    if (radius && c > 0) {
+      rows.push(['Error against the drawing', `${signed(r - radius, places)} <small>mm</small>`]);
+      rows.push(['Error as a percentage', `${signed((r / radius - 1) * 100, 3)} <small>%</small>`]);
+    }
+  }
+  const off = fringesOff(c);
+  // The drawing's flat has no longer radius, so its error is a size and a direction.
+  rows.push(['Error in fringes', !Number.isFinite(off) ? '–' : radius ? signed(off, 2)
+    : `${decimals(Math.abs(off), 2)}${Math.abs(off) < 0.005 ? '' : ` <small>${c > 0 ? shape : opposite[shape]}</small>`}`]);
+
+  let verdict = '', mood = '';
+  if (tolerance !== null) {
+    const errorOf = at => unit === 'fringes' ? fringesOff(at) : at <= 0 ? Infinity : (1 / at - radius) * (unit === 'percent' ? 100 / radius : 1);
+    const inside = [c, low, high].map(at => Math.abs(errorOf(at)) <= tolerance + 1e-9);
+    // Low and high can both miss while the middle passes, or miss on opposite sides, so test the limits too.
+    const sameSide = Math.sign(errorOf(low)) === Math.sign(errorOf(high));
+    if (inside.every(Boolean)) [verdict, mood] = ['Within tolerance', 'good'];
+    else if (!inside.some(Boolean) && (sameSide || low === high || Number.isNaN(errorOf(c)))) [verdict, mood] = ['Outside tolerance', 'bad'];
+    else [verdict, mood] = [`Too close to call: the reading is ${inside[0] ? 'within' : 'outside'} tolerance, but its uncertainty crosses the limit`, 'unsure'];
+  }
+  const title = measured.title ? `<h3>${measured.title}</h3>` : '';
+  return `<div class="case">${title}${verdict ? `<p class="verdict ${mood}">${verdict}</p>` : ''}<dl class="results">${toRows(rows)}</dl></div>`;
+}
+const toRows = rows => rows.map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('');
+
+// ---------- Picture: a side view, not to scale ----------
+function draw() {
+  const convex = $('shape').value === 'convex', way = convex ? 1 : -1, foot = $('foot').value;
+  const arc = (bend, y) => Array.from({ length: 41 }, (_, i) => { const u = i / 20 - 1; return [210 + 150 * u, y + bend * u * u]; });
+  const line = points => points.map(p => p.map(v => v.toFixed(1)).join()).join(' L');
+  const surface = arc(48 * way, convex ? 72 : 120), surfaceAt = x => surface[0][1] + (surface[20][1] - surface[0][1]) * (1 - ((x - 210) / 150) ** 2);
+  const part = `<path d="M${line(surface)} L360,165 L60,165 Z" fill="var(--glass)" stroke="var(--field)"/><text x="210" y="${convex ? 145 : 152}" text-anchor="middle" style="fill:var(--text)">Part</text>`;
+  const ink = 'stroke="var(--heading)" stroke-width="2"';
+  let extra;
+  if (method === 'spherometer') {
+    const reach = 90, y = surfaceAt(210 + reach), centre = surface[20][1];
+    // A ball rests beside its lowest point, so its centre is square to the slope.
+    const slope = 2 * 48 * way * reach / 150 ** 2, tilt = 9 / Math.hypot(1, slope);
+    const ballAt = x => [x + Math.sign(x - 210) * slope * tilt, y - tilt];
+    const tip = x => foot === 'balls' ? `<circle cx="${ballAt(x)[0]}" cy="${ballAt(x)[1]}" r="8" fill="var(--surface)" ${ink}/><path d="M${ballAt(x)[0]},${ballAt(x)[1] - 8} V28" ${ink}/>`
+      : foot === 'legs' ? `<path d="M${x - 5},28 V${y - 14} L${x},${y - 1} L${x + 5},${y - 14} V28" fill="var(--surface)" ${ink}/>`
+      // The inner edge touches a convex part and the outer edge a concave one.
+      : (side => `<path d="M${x},28 V${y - 1} L${x + side * 9},${y - 9} V28" fill="var(--surface)" ${ink}/>`)((x > 210 ? 1 : -1) * way);
+    extra = `<path d="M110,28 H310" stroke="var(--heading)" stroke-width="6"/>${tip(210 - reach)}${tip(210 + reach)}
+      <path d="M210,8 V${centre - 1}" ${ink}/><path d="M205,${centre - 8} L210,${centre - 1} L215,${centre - 8}" fill="none" ${ink}/>
+      <path d="M${210 - reach},${y} H${210 + reach}" stroke="var(--error)" stroke-dasharray="4 4"/>
+      <path d="M232,${centre} V${y}" stroke="var(--error)" stroke-width="3"/><text x="240" y="${Math.min(centre, y) - 7}" style="fill:var(--text)">Sag</text>`;
+    $('picture').setAttribute('aria-label', `Side view of a spherometer standing on a ${convex ? 'convex' : 'concave'} part. The sag is the height between the contact circle and the middle of the surface.`);
+  } else {
+    const touching = $('contact').value === 'edge' ? 'edge' : 'centre', gap = 16;
+    const plate = surface.map(([x, y], i) => { const u = i / 20 - 1; return [x, y - 1.5 - gap * (touching === 'centre' ? u * u : 1 - u * u)]; });
+    extra = `<path d="M${line(plate)} L360,22 L60,22 Z" fill="var(--surface-2)" stroke="var(--field)"/><text x="210" y="46" text-anchor="middle" style="fill:var(--text)">Test plate</text>
+      <text x="${touching === 'centre' ? 364 : 210}" y="${touching === 'centre' ? surface[40][1] - 6 : surface[20][1] - 5}" text-anchor="${touching === 'centre' ? 'start' : 'middle'}">Gap</text>`;
+    $('picture').setAttribute('aria-label', `Side view of a test plate on a ${convex ? 'convex' : 'concave'} part, touching at the ${touching}.`);
+  }
+  $('picture').innerHTML = part + extra;
+}
+
+const FEET = {
+  ring: ['Contact diameter (mm)', 'Diameter uncertainty (± mm)', 'The contact diameter is where the ring touches: its inner edge on a convex part and its outer edge on a concave part.'],
+  balls: ['Diameter through ball centres (mm)', 'Diameter uncertainty (± mm)', 'The ball size is allowed for, because the balls touch the part beside their lowest points.'],
+  legs: ['Distance between legs (mm)', 'Distance uncertainty (± mm)', 'The distance is from one leg tip to the next, with the three legs in an equal triangle.'],
+};
+function update() {
+  const foot = $('foot').value;
+  for (const b of $('method').children) b.setAttribute('aria-pressed', b.value === method);
+  document.querySelectorAll('[data-method]').forEach(el => { el.hidden = el.dataset.method !== method; });
+  document.querySelectorAll('[data-foot]').forEach(el => { el.hidden = el.dataset.foot !== foot; });
+  [$('size-label').textContent, $('size-error-label').textContent] = FEET[foot];
+  $('foot-hint').textContent = `${FEET[foot][2]} Readings can go up or down from the flat.`;
+  draw();
+
+  const drawing = readDrawing();
+  const measured = drawing.problem ? drawing : (method === 'plate' ? readPlate : readSpherometer)(drawing);
+  $('setup-section').hidden = Boolean(measured.problem) || !measured.setup.length;
+  if (measured.problem) {
+    const p = document.createElement('p');
+    p.className = 'message'; p.textContent = measured.problem;
+    $('results').replaceChildren(p);
+    return;
+  }
+  const both = measured.cases.length > 1;
+  $('results').innerHTML = measured.cases.map(m => report({ ...m, title: both && `If they touch at the ${m.touching}` }, drawing)).join('');
+  $('setup-title').textContent = method === 'plate' ? 'What to expect from this plate' : 'What to expect from this spherometer';
+  $('setup').innerHTML = toRows(measured.setup);
+}
+for (const b of $('method').children) b.addEventListener('click', () => { method = b.value; update(); });
+$('form').addEventListener('input', update);
+$('form').addEventListener('submit', event => event.preventDefault());
+update();
+</script>
+</body>
+</html>

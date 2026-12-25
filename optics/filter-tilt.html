@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dichroic filter tilt</title>
+<meta name="description" content="Tilt a colour filter and watch its curve slide towards blue as the colours change.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58;
+    --blue: #2563eb; --red: #d92d20;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2;
+      --blue: #5b8def; --red: #ef6a5b;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+  h1 { font-size: 22px; font-weight: 600; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; margin-left: auto; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  button, input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; }
+  :focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  #presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  #presets button { min-height: 36px; padding: 4px 12px; cursor: pointer; color: var(--heading); text-align: left; }
+  #presets button:hover { background: var(--surface-2); }
+  #presets button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .shared { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: end; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  label input { display: block; height: 36px; margin-top: 3px; }
+  input[type=range] { width: 200px; padding: 0; accent-color: var(--brand); border: 0; background: none; }
+  output { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #verdict { font-size: 18px; font-weight: 600; color: var(--heading); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .views { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  figure { min-width: 0; }
+  canvas { display: block; width: 100%; height: 280px; margin-top: 4px; }
+  .dark { background: #11141b; border-radius: 6px; }
+  .chart { touch-action: pan-y; cursor: crosshair; }
+  .note { margin-top: 6px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); }
+  .why { max-width: 80ch; display: grid; gap: 8px; }
+  figcaption { font-size: 13px; color: var(--muted); }
+  dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 12px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  footer { font-size: 13px; color: var(--muted); max-width: 80ch; display: grid; gap: 6px; }
+  footer a { color: var(--heading); }
+  @media (max-width: 760px) {
+    .views { grid-template-columns: minmax(0, 1fr); }
+    canvas { height: 230px; }
+    .shared label, input[type=range] { width: 100%; }
+    .shared .tick { width: auto; }
+    .menu { margin-left: 0; }
+  }
+  .shared .tick { display: flex; gap: 8px; align-items: center; min-height: 36px; color: var(--text); cursor: pointer; }
+  .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
+  .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .swatches div { font-size: 13px; color: var(--muted); }
+  .swatches b { color: var(--text); font-weight: 600; }
+  .swatches i { display: block; height: 30px; border-radius: 5px; border: 1px solid var(--border); margin-bottom: 3px; }
+  select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; display: block; height: 36px; padding: 0 8px; margin-top: 3px; max-width: 100%; }
+  #stock-note { max-width: 80ch; }
+  #stock-note a { color: var(--heading); }
+  .key { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+  .key span::before { content: ''; display: inline-block; width: 18px; border-top: 2px solid var(--line); vertical-align: middle; margin-right: 6px; }
+  .key .was::before { border-top-style: dashed; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dichroic filter tilt</h1>
+  <p>See why a colour filter changes colour when you tilt it</p>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html">Optics tools</a>
+    <a href="visualisers.html" aria-current="true">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+</header>
+
+<main>
+  <div id="presets" role="group" aria-label="Filters"></div>
+  <div class="shared">
+    <label>Knight Optical stock filter <select id="stock"><option value="">Choose a filter</option></select></label>
+    <label>Tilt <output id="tilt-text" for="tilt"></output> <input id="tilt" type="range" min="0" max="75" value="0"></label>
+    <label id="split-box" class="tick"><input id="split" type="checkbox"> Show S and P polarisation</label>
+  </div>
+  <p id="verdict" role="status"></p>
+  <section class="card" aria-label="Filter">
+    <div class="views">
+      <figure>
+        <figcaption>Light meeting the filter</figcaption>
+        <canvas id="scene" class="dark" role="img"></canvas>
+        <div class="swatches">
+          <div><i id="through"></i>Goes through: <b id="through-name"></b></div>
+          <div><i id="back"></i>Bounces off: <b id="back-name"></b></div>
+        </div>
+      </figure>
+      <figure>
+        <figcaption>How much of each colour goes through</figcaption>
+        <canvas id="chart" class="chart" role="img"></canvas>
+        <p id="key" class="note key"></p>
+        <p id="reading" class="note"></p>
+      </figure>
+    </div>
+    <dl id="facts"></dl>
+    <p id="stock-note" class="note" hidden></p>
+  </section>
+  <section class="card why">
+    <h2>Why does tilting change the colour?</h2>
+    <p>A dichroic filter has no dye in it. It is glass with a stack of very thin clear layers on top, each one about a thousand times thinner than a hair. Every layer reflects a little light. For some colours those small reflections line up and add together, so the colour bounces off. The other colours go through.</p>
+    <p>Which colours line up depends on how far each reflection lags behind the one before it. It’s easy to expect a tilt to make that lag longer, because light crosses each layer at a slant. The lag actually gets <strong>shorter</strong>: the light reflected from the top of a layer also has further to go before the two meet, and that outweighs the longer path inside. A shorter lag suits shorter wavelengths, so the whole curve slides towards blue. <span id="lag"></span></p>
+    <p>At steep angles, light waves that vibrate in line with the layers (S) and waves that vibrate across them (P) reflect by different amounts. Each gets its own curve, which is why the edge turns into a step. With one of the example filters, tick the box above to see them apart.</p>
+    <p>So a filter only matches its datasheet at the angle it was designed for. That is usually straight on, or 45° for a filter that also acts as a mirror.</p>
+  </section>
+  <footer>
+    <p>The buttons show example designs, not real products. Their curves are calculated from the layers for a perfectly parallel beam: layers of index 2.35 and 1.46 (typical of titanium dioxide and silicon dioxide) on glass of index 1.52. Reflection from the back of the glass is left out, and so is the small change of index with colour.</p>
+    <p>The laser line filter also has a coloured glass that absorbs everything below about 550 nm, as real ones often do. Colours on screen are close, but a screen can’t show the purest ones.</p>
+    <p>For Knight Optical stock filters, the half-way wavelengths straight on and at 45° come from the <a href="https://www.knightoptical.com/stock/optical-filters/dichroic-filters">published datasheets</a>, read in December 2026. Everything else is modelled: the angles in between follow the usual tilt formula fitted to those two values, and the 95% peak and the steepness of the edges are typical values. These curves are not measured data, so check with Knight Optical before choosing a filter. The S and P curves are not published, so they are not shown. The published figures stop at 45°. Past that the same formula is carried on as an estimate, marked on the page, and a real filter also loses more light to reflection there. Filters without a published 45° value are not listed.</p>
+  </footer>
+</main>
+
+<script>
+// ---------- Thin films ----------
+// Light reflected by a stack of thin layers on glass, by the characteristic matrix method.
+// Layers are [index, thickness in nm], first layer met first. Returns the complex amplitude r.
+function amplitude(layers, glass, nm, degrees, pol) {
+  const sin = Math.sin(degrees * Math.PI / 180);
+  const cosIn = n => Math.sqrt(1 - (sin / n) ** 2);
+  const admittance = n => pol === 's' ? n * cosIn(n) : n / cosIn(n);
+  // [B, C] starts at the glass and is carried back through each layer.
+  let br = 1, bi = 0, cr = admittance(glass), ci = 0;
+  for (let j = layers.length - 1; j >= 0; j--) {
+    const [n, d] = layers[j], y = admittance(n), phase = 2 * Math.PI * n * d * cosIn(n) / nm;
+    const c = Math.cos(phase), s = Math.sin(phase);
+    [br, bi, cr, ci] = [c * br - s * ci / y, c * bi + s * cr / y, c * cr - s * bi * y, c * ci + s * br * y];
+  }
+  const y0 = admittance(1);
+  const ar = y0 * br - cr, ai = y0 * bi - ci, dr = y0 * br + cr, di = y0 * bi + ci, m = dr * dr + di * di;
+  return [(ar * dr + ai * di) / m, (ai * dr - ar * di) / m];
+}
+function reflectance(layers, glass, nm, degrees = 0, pol = 's') {
+  const [re, im] = amplitude(layers, glass, nm, degrees, pol);
+  return re * re + im * im;
+}
+
+// ---------- Colour ----------
+const FROM = 380, TO = 750;
+// CIE 1931 colour matching functions: how strongly the eye's x, y and z responses answer to each
+// wavelength, every 5 nm from 380 to 750 nm.
+const EYE = ('.001368 3.9e-05 .00645, .002236 6.4e-05 .01055, .004243 .00012 .02005, .00765 .000217 .03621, .01431 .000396 .06785, ' +
+  '.02319 .00064 .1102, .04351 .00121 .2074, .07763 .00218 .3713, .1344 .004 .6456, .2148 .0073 1.039, ' +
+  '.2839 .0116 1.386, .3285 .01684 1.623, .3483 .023 1.747, .3481 .0298 1.783, .3362 .038 1.772, ' +
+  '.3187 .048 1.744, .2908 .06 1.669, .2511 .0739 1.528, .1954 .09098 1.288, .1421 .1126 1.042, ' +
+  '.09564 .139 .813, .05795 .1693 .6162, .03201 .208 .4652, .0147 .2586 .3533, .0049 .323 .272, ' +
+  '.0024 .4073 .2123, .0093 .503 .1582, .0291 .6082 .1117, .06327 .71 .07825, .1096 .7932 .05725, ' +
+  '.1655 .862 .04216, .2257 .9149 .02984, .2904 .954 .0203, .3597 .9803 .0134, .4334 .995 .00875, ' +
+  '.5121 1 .00575, .5945 .995 .0039, .6784 .9786 .00275, .7621 .952 .0021, .8425 .9154 .0018, ' +
+  '.9163 .87 .00165, .9786 .8163 .0014, 1.026 .757 .0011, 1.057 .6949 .001, 1.062 .631 .0008, ' +
+  '1.046 .5668 .0006, 1.003 .503 .00034, .9384 .4412 .00024, .8544 .381 .00019, .7514 .321 .0001, ' +
+  '.6424 .265 5e-05, .5419 .217 3e-05, .4479 .175 2e-05, .3608 .1382 1e-05, .2835 .107 0, ' +
+  '.2187 .0816 0, .1649 .061 0, .1212 .04458 0, .0874 .032 0, .0636 .0232 0, ' +
+  '.04677 .017 0, .0329 .01192 0, .0227 .00821 0, .01584 .005723 0, .01136 .004102 0, ' +
+  '.008111 .002929 0, .00579 .002091 0, .004109 .001484 0, .002899 .001047 0, .002049 .00074 0, ' +
+  '.00144 .00052 0, .0009999 .0003611 0, .0006901 .0002492 0, .000476 .0001719 0, .0003323 .00012 0')
+  .split(', ').map(row => row.split(' ').map(Number));
+function eye(nm) {
+  const at = Math.min(EYE.length - 1, Math.max(0, (nm - FROM) / 5)), i = Math.min(EYE.length - 2, Math.floor(at));
+  return EYE[i].map((v, k) => v + (EYE[i + 1][k] - v) * (at - i));
+}
+const toRgb = ([x, y, z]) => [
+  3.2406 * x - 1.5372 * y - 0.4986 * z, -0.9689 * x + 1.8758 * y + 0.0415 * z, 0.0557 * x - 0.204 * y + 1.057 * z];
+// Linear red, green and blue seen when white light is scaled by level(nm). All of it is [1, 1, 1].
+function seen(level) {
+  const sum = [0, 0, 0], all = [0, 0, 0];
+  for (let nm = FROM; nm <= TO; nm += 2) {
+    const e = eye(nm), v = level(nm);
+    e.forEach((q, i) => { sum[i] += q * v; all[i] += q; });
+  }
+  const white = toRgb(all);
+  return toRgb(sum).map((v, i) => v / white[i]);
+}
+// A screen can't show every colour, so amounts below zero are cut off.
+function levels(rgb) {
+  const v = rgb.map(q => Math.max(0, q)), top = Math.max(1, ...v);
+  return v.map(q => {
+    const c = q / top;
+    return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055));
+  });
+}
+const css = rgb => `rgb(${levels(rgb).join(' ')})`;
+function vivid(rgb) { // the same colour as bright as the screen allows
+  const top = Math.max(...rgb, 1e-9);
+  return rgb.map(q => q / top);
+}
+function pure(nm) { // the colour of a single wavelength, fading at the ends of what we can see
+  const fade = Math.min(1, 0.25 + (nm - 380) / 50, 0.25 + (750 - nm) / 65);
+  return vivid(toRgb(eye(nm))).map(q => q * fade);
+}
+// A name for the light: its hue, how pale it is and, if there is little of it, how dim. White light is [1, 1, 1].
+function named(rgb) {
+  const bright = Math.max(...rgb);
+  if (bright < 1e-5) return 'no visible';
+  const dim = bright < 0.01 ? 'barely visible ' : bright < 0.15 ? 'dim ' : '';
+  const [r, g, b] = levels(vivid(rgb)), top = Math.max(r, g, b), range = top - Math.min(r, g, b);
+  if (range < 0.09 * top) return dim + (range < 0.02 * top || dim ? 'white' : 'almost white');
+  const hue = 60 * (top === r ? ((g - b) / range + 6) % 6 : top === g ? (b - r) / range + 2 : (r - g) / range + 4);
+  if (hue >= 285 && hue < 349 && range < 0.7 * top || (hue < 12 || hue >= 349) && range < 0.55 * top) {
+    return dim + (range < 0.35 * top ? 'pale pink' : hue >= 285 && hue < 315 ? 'pinkish purple' : 'pink');
+  }
+  const pale = range < 0.55 * top;
+  const names = pale
+    ? [[36, 'orange'], [70, 'yellow'], [100, 'yellow-green'], [160, 'green'], [187, 'blue-green'],
+      [250, 'blue'], [285, 'violet']]
+    : [[12, 'red'], [40, 'orange'], [70, 'yellow'], [100, 'yellow-green'], [160, 'green'], [187, 'blue-green'],
+      [211, 'sky blue'], [254, 'blue'], [276, 'violet'], [296, 'purple'], [328, 'magenta'], [349, 'pinkish red'], [361, 'red']];
+  return `${dim}${pale ? 'pale ' : ''}${names.find(([end]) => hue < end)[1]}`;
+}
+
+// ---------- Page ----------
+const $ = id => document.getElementById(id);
+const token = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const percent = v => { const p = v * 100; return p > 0 && p < 0.01 ? 'under 0.01%' : `${p < 1 ? p.toFixed(2) : p < 10 || p > 99 && p < 99.95 ? p.toFixed(1) : Math.round(p)}%`; };
+const facts = rows => { $('facts').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(''); };
+function prepare(canvas) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, ratio = devicePixelRatio || 1;
+  canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+  ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
+  return { ctx, w, h };
+}
+function path(ctx, points, close) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  if (close) ctx.closePath();
+}
+
+// A curve against wavelength, filled underneath with the colours of the light it stands for.
+// lines: [{ level(nm), stroke, dash }], fill: level(nm), marks: [{ nm, text }], at: pointed-at wavelength.
+function drawChart(canvas, { lines, fill, most, step, marks = [], at }) {
+  const { ctx, w, h } = prepare(canvas), left = 38, right = w - 12, top = 22, base = h - 34;
+  const x = nm => left + (nm - FROM) / (TO - FROM) * (right - left), y = v => base - v / most * (base - top);
+  const back = px => FROM + (px - left) / (right - left) * (TO - FROM);
+  canvas.back = px => Math.min(TO, Math.max(FROM, back(px)));
+  ctx.strokeStyle = token('--border'); ctx.fillStyle = token('--muted'); ctx.lineWidth = 1;
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let v = 0; v <= most + 1e-9; v += step) {
+    path(ctx, [[left, y(v)], [right, y(v)]]); ctx.stroke();
+    ctx.fillText(`${Math.round(v * 100)}%`, left - 6, y(v));
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  for (let nm = 400; nm <= 700; nm += 100) ctx.fillText(nm === 400 ? '400 nm' : nm, x(nm), h - 6);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(left, top - 2, right - left, h); ctx.clip();
+  for (let px = left; px < right; px++) {
+    const nm = back(px + 0.5);
+    ctx.fillStyle = css(pure(nm));
+    ctx.globalAlpha = 1; ctx.fillRect(px, base + 4, 1.5, 7);
+    ctx.globalAlpha = 0.6; ctx.fillRect(px, y(fill(nm)), 1, base - y(fill(nm)));
+  }
+  ctx.globalAlpha = 1; ctx.lineJoin = 'round';
+  for (const { level, stroke, dash } of lines) {
+    const points = [];
+    for (let px = left; px <= right; px += 0.5) points.push([px, y(level(back(px)))]);
+    ctx.strokeStyle = token(stroke); ctx.lineWidth = dash ? 1.5 : 2; ctx.setLineDash(dash ? [5, 4] : []);
+    path(ctx, points); ctx.stroke();
+  }
+  ctx.restore(); ctx.setLineDash([]);
+  for (const { nm, text } of marks) {
+    ctx.strokeStyle = ctx.fillStyle = token('--text'); ctx.lineWidth = 1.5;
+    path(ctx, [[x(nm), top - 4], [x(nm), base]]); ctx.stroke();
+    const half = ctx.measureText(text).width / 2;
+    ctx.fillText(text, Math.min(right - half, Math.max(left + half, x(nm))), top - 9);
+  }
+  if (at) { ctx.strokeStyle = token('--muted'); ctx.lineWidth = 1; path(ctx, [[x(at), top], [x(at), base]]); ctx.stroke(); }
+}
+let pointed = null;
+function followPointer(canvas, redraw) {
+  const move = e => { pointed = canvas.back(e.offsetX); redraw(); };
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerdown', move);
+  canvas.addEventListener('pointerleave', () => { pointed = null; redraw(); });
+}
+
+// ---------- Filters ----------
+const HIGH = 2.35, LOW = 1.46, GLASS = 1.52, LASER = 632.8;
+const alternate = (first, thicknesses) => thicknesses.map((d, i) => [i % 2 ? HIGH + LOW - first : first, d]);
+// block is a wavelength the filter reflects, next to the edge that is followed as it tilts.
+// pass is the side of the edge where light goes through: 1 for longer wavelengths, −1 for shorter.
+const FILTERS = [
+  { name: 'Red filter', block: 530, pass: 1, layers: alternate(HIGH, [21, 89, 54, 87, 52, 81, 51, 88, 56, 91, 55, 87, 45, 82, 77, 85, 49, 83, 47, 91, 85, 67, 43, 81, 50, 74, 32, 62, 49, 80, 46, 67, 43]) },
+  { name: 'Yellow filter', block: 440, pass: 1, layers: alternate(HIGH, [21, 76, 51, 74, 40, 71, 47, 75, 44, 71, 45, 75, 45, 71, 43, 73, 43, 69, 28]) },
+  { name: 'Blue-green filter', block: 680, pass: -1, layers: alternate(LOW, [60, 72, 125, 74, 119, 74, 115, 74, 115, 72, 119, 70, 120, 71, 117, 75, 113, 79, 118, 89, 58]) },
+  { name: 'Blue filter', block: 600, pass: -1, layers: alternate(LOW, [45, 67, 102, 64, 104, 62, 99, 62, 101, 62, 99, 62, 101, 62, 99, 62, 105, 64, 102, 80, 53]) },
+  { name: 'Laser line filter', laser: true, layers: laserLine() },
+];
+// Two cavities, each a half-wave spacer between two mirrors. Only a narrow band gets through.
+function laserLine() {
+  const quarter = n => [n, LASER / 4 / n];
+  const mirror = [HIGH, LOW, HIGH, LOW, HIGH].map(quarter);
+  const cavity = [...mirror, [LOW, LASER / 2 / LOW], ...mirror];
+  return [...cavity, quarter(LOW), ...cavity];
+}
+// Knight Optical stock filters. Each edge is the wavelength where half the peak light goes through:
+// [straight on, at 45°], as published on the datasheets. Edges run from short to long wavelengths.
+// opens says whether light starts (true) or stops (false) going through at the first edge.
+const STOCK = [
+  { kind: 'Longpass', code: 'FDL', opens: true, filters: {
+    420: [[420, 405]],
+    480: [[480, 462]],
+    490: [[490, 471]],
+    500: [[500, 480]],
+    510: [[510, 488]],
+    521: [[521, 499]],
+    530: [[530, 505]],
+    540: [[540, 512]],
+    550: [[550, 523]],
+    565: [[565, 539]],
+    581: [[581, 549]],
+    590: [[590, 562]],
+    600: [[600, 568]],
+    615: [[615, 583]],
+    625: [[625, 589]],
+    635: [[635, 602]],
+    645: [[645, 613]],
+    655: [[655, 620]],
+    740: [[740, 700]],
+  } },
+  { kind: 'Shortpass', code: 'FDS', opens: false, filters: {
+    414: [[414, 365], [745, 702]],
+    450: [[450, 408], [846, 790]],
+    460: [[460, 425], [862, 816]],
+    470: [[470, 426], [826, 776]],
+    480: [[480, 436], [866, 844]],
+    490: [[490, 444], [932, 874]],
+    500: [[500, 453], [710, 670]],
+    510: [[510, 462], [737, 695]],
+    520: [[520, 472], [746, 705]],
+    530: [[530, 480], [750, 710]],
+    541: [[541, 488], [774, 732]],
+    550: [[550, 495], [788, 751]],
+    560: [[560, 505], [796, 754]],
+    570: [[570, 513], [822, 775]],
+    581: [[581, 524], [837, 794]],
+    590: [[590, 530], [845, 796]],
+    730: [[730, 652]],
+  } },
+  { kind: 'Bandblocking', code: 'FDN', opens: false, filters: {
+    521: [[470, 438], [572, 547]],
+    530: [[447, 401], [611, 578]],
+    531: [[460, 417], [600, 565]],
+    535: [[435, 400], [635, 598]],
+    536: [[459, 418], [612, 580]],
+    537: [[490, 440], [585, 540]],
+    538: [[449, 412], [628, 573]],
+    539: [[462, 425], [615, 585]],
+    540: [[450, 410], [630, 602]],
+    542: [[472, 430], [612, 577]],
+    543: [[461, 421], [625, 590]],
+    550: [[470, 439], [630, 602]],
+    552: [[459, 418], [645, 610]],
+    554: [[470, 427], [639, 609]],
+    575: [[460, 425], [690, 653]],
+  } },
+  { kind: 'Bandpass', code: 'FDC', opens: true, filters: {
+    495: [[465, 447], [525, 475]],
+    500: [[480, 460], [520, 478]],
+    505: [[485, 468], [525, 488]],
+    510: [[467, 447], [554, 507]],
+    515: [[500, 475], [530, 490]],
+    520: [[504, 483], [536, 495]],
+    527: [[510, 488], [545, 507]],
+    538: [[512, 490], [565, 518]],
+    640: [[600, 565], [680, 618]],
+  } },
+].flatMap(({ kind, code, opens, filters }) => Object.entries(filters).map(([number, edges]) => {
+  const range = number + code;
+  return {
+    stock: true, kind, range, opens, edges, band: kind.startsWith('Band'),
+    sheet: `https://www.knightoptical.com/wp-content/uploads/2020/02/${range}-Dichroic-${kind}-Filter.pdf`,
+    shop: `https://www.knightoptical.com/stock/catalogsearch/result/?q=${range}25`,
+  };
+}));
+const PEAK = 0.95, SOFT = 2.5; // typical peak, and how gradual the edges are in nm
+// The tilt formula, edge = straight-on edge × √(1 − (sin tilt / index)²), with the index set by the 45° value.
+const edgeAt = ([flat, at45], tilt) => flat * Math.sqrt(1 - (1 - (at45 / flat) ** 2) * 2 * Math.sin(tilt * Math.PI / 180) ** 2);
+// Past 45° nothing is published. The two edges of a bandpass filter close in on each other up to there,
+// and carrying that on would shut the band, so from 45° they slide together with the middle of the band.
+function edgesOf(f, tilt) {
+  if (f.kind !== 'Bandpass' || tilt <= 45) return f.edges.map(e => edgeAt(e, tilt));
+  const middle = [0, 1].map(i => (f.edges[0][i] + f.edges[1][i]) / 2);
+  return f.edges.map(e => e[1] * edgeAt(middle, tilt) / middle[1]);
+}
+function modelled(f, nm, tilt) {
+  let open = f.opens ? 0 : 1;
+  edgesOf(f, tilt).forEach((edge, i) => {
+    const step = 1 / (1 + Math.exp((edge - nm) / SOFT));
+    open += (i % 2 === 0) === f.opens ? step : -step;
+  });
+  return PEAK * Math.min(1, Math.max(0, open));
+}
+
+const reflected = (f, nm, tilt, pol) => f.stock ? 1 - modelled(f, nm, tilt) : reflectance(f.layers, GLASS, nm, tilt, pol);
+const passed = (f, nm, tilt, pol) => f.stock ? modelled(f, nm, tilt) : (1 - reflected(f, nm, tilt, pol)) * (f.laser ? 1 / (1 + Math.exp((550 - nm) / 4)) : 1);
+const mean = (fn, f, nm, tilt) => (fn(f, nm, tilt, 's') + fn(f, nm, tilt, 'p')) / 2;
+
+// The wavelength where half the light goes through, or the middle of the band if the filter has one.
+function place(f, tilt, pol) {
+  if (f.stock) {
+    const [first, second] = edgesOf(f, tilt);
+    return f.band ? (first + second) / 2 : first;
+  }
+  const half = (nm, step, level = 0.5) => { // walk until the curve crosses half way
+    const start = 1 - reflected(f, nm, tilt, pol) > level;
+    while (nm > 300 && nm < 900 && 1 - reflected(f, nm, tilt, pol) > level === start) nm += step;
+    return nm;
+  };
+  const shift = Math.sqrt(1 - (Math.sin(tilt * Math.PI / 180) / 1.8) ** 2); // roughly where to start
+  if (!f.laser) return half(f.block * shift, 0.1 * f.pass);
+  let peak = LASER * shift, best = 0;
+  for (let nm = peak - 20; nm < peak + 20; nm += 0.2) {
+    const t = 1 - reflected(f, nm, tilt, pol);
+    if (t > best) { best = t; peak = nm; }
+  }
+  return (half(peak, 0.1, best / 2) + half(peak, -0.1, best / 2)) / 2;
+}
+
+let filter = FILTERS[0];
+FILTERS.forEach(f => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = f.name;
+  b.addEventListener('click', () => { filter = f; refresh(); });
+  $('presets').append(b);
+});
+const describe = f => f.band ? `${f.edges[0][0]} to ${f.edges[1][0]} nm` : `${f.edges[0][0]} nm`;
+$('stock').insertAdjacentHTML('beforeend', [...new Set(STOCK.map(f => f.kind))].map(kind => `<optgroup label="${kind}">${
+  STOCK.filter(f => f.kind === kind).map(f => `<option value="${f.range}">${f.range}, ${describe(f)}</option>`).join('')}</optgroup>`).join(''));
+$('stock').addEventListener('change', e => { filter = STOCK.find(f => f.range === e.target.value) || FILTERS[0]; refresh(); });
+$('tilt').addEventListener('input', refresh);
+$('split').addEventListener('change', refresh);
+
+let view;
+function refresh() {
+  const f = filter, tilt = $('tilt').valueAsNumber, guess = f.stock && tilt > 45; // the datasheets stop at 45°
+  [...$('presets').children].forEach((b, i) => b.setAttribute('aria-pressed', FILTERS[i] === f));
+  $('tilt-text').textContent = `${tilt}°${guess ? ' (estimate)' : ''}`;
+  $('stock').value = f.stock ? f.range : '';
+  $('split-box').hidden = !!f.stock; $('stock-note').hidden = !f.stock;
+  const split = $('split').checked && !f.stock;
+  const s = place(f, tilt, 's'), p = place(f, tilt, 'p'), now = (s + p) / 2, was = place(f, 0, 's');
+  const look = angle => f.laser
+    ? [passed, reflected].map(fn => pure(LASER).map(v => v * mean(fn, f, LASER, angle)))
+    : [passed, reflected].map(fn => seen(nm => mean(fn, f, nm, angle)));
+  const [through, back] = look(tilt), share = mean(passed, f, LASER, tilt);
+  view = { f, tilt, through, back, split };
+
+  const shift = Math.round(was - now), what = f.laser ? 'band' : f.band ? 'middle of the band' : 'edge';
+  const name = named(through), first = named(look(0)[0]);
+  const same = name === first || [name, first].every(n => n === 'white' || n === 'almost white');
+  $('verdict').textContent = f.laser
+    ? tilt === 0 ? `Straight on, the filter lets ${percent(share)} of the red laser through and blocks other colours.`
+      : share > 0.9 ? `At ${tilt}° the laser still gets through, but the band has started to slide away from it.`
+      : share > 0.1 ? `At ${tilt}° only ${percent(share)} of the laser gets through, because the band has slid ${shift} nm towards blue.`
+      : `At ${tilt}° almost none of the laser gets through. The band has slid ${shift} nm and missed it.`
+    : tilt === 0 ? `Straight on, ${name} light goes through and ${named(back)} light bounces off.`
+      : shift < 1 ? `A ${tilt}° tilt makes almost no difference.`
+      : `At ${tilt}° the curve has slid ${shift} nm towards blue. ${same ? `The light going through is still ${name}.` : `The light going through has turned from ${first} to ${name}.`}`;
+  if (guess) $('verdict').textContent = $('verdict').textContent.replace('At', 'Estimate: at');
+
+  $('through').style.background = css(through); $('back').style.background = css(back);
+  $('through-name').textContent = f.laser ? percent(share) : name;
+  $('back-name').textContent = f.laser ? percent(mean(reflected, f, LASER, tilt)) : named(back);
+  $('key').innerHTML = (split
+    ? '<span style="--line: var(--blue)">S polarisation</span><span style="--line: var(--red)">P polarisation</span>'
+    : `<span style="--line: var(--heading)">Tilted ${tilt}°${guess ? ', estimated' : ''}</span>`) + '<span class="was" style="--line: var(--muted)">Straight on</span>';
+  if (f.stock) {
+    const list = i => f.edges.map(e => `${Math.round(e[i])} nm`).join(' and ');
+    facts([
+      ['Published straight on', list(0)],
+      ['Published at 45°', list(1)],
+      [`${tilt === 0 || tilt === 45 ? 'Shown' : guess ? 'Estimated' : 'Modelled'} at ${tilt}°`, edgesOf(f, tilt).map(e => `${Math.round(e)} nm`).join(' and ')],
+      ['Slide towards blue', `${shift} nm`],
+    ]);
+    $('stock-note').innerHTML = `${f.range} is a Knight Optical ${f.kind.toLowerCase()} dichroic filter. The wavelengths above are where half the peak light goes through. The shape of the curve is modelled, not measured. ${guess ? '<strong>The published figures stop at 45°, so this angle is an estimate.</strong> ' : ''}See the <a href="${f.sheet}">datasheet</a> or the <a href="${f.shop}">stock filter</a>.`;
+  } else facts([
+    [f.laser ? 'Band centre straight on' : 'Edge straight on', `${Math.round(was)} nm`],
+    [f.laser ? 'Band centre now' : 'Edge now', `${Math.round(now)} nm`],
+    ['Slide towards blue', `${shift} nm`],
+    ['Gap between S and P', `${Math.round(Math.abs(s - p))} nm`],
+  ]);
+  $('lag').textContent = tilt && shift ? `At ${tilt}°, ${f.band ? 'the middle of this filter’s band' : `this filter’s ${what}`} sits at ${Math.round(now / was * 100)}% of the wavelength it had straight on.` : '';
+  $('scene').setAttribute('aria-label', f.laser ? `Laser meeting a filter tilted ${tilt}°. ${percent(share)} goes through.` : `White light meeting a filter tilted ${tilt}°. ${name} goes through and ${named(back)} bounces off.`);
+  $('chart').setAttribute('aria-label', `Light getting through against wavelength. The ${what} is at ${Math.round(now)} nm.`);
+  drawScene(); drawCurve();
+}
+
+function drawCurve() {
+  const { f, tilt, split } = view, now = nm => mean(passed, f, nm, tilt);
+  drawChart($('chart'), {
+    fill: now, most: 1, step: 0.25, at: pointed,
+    lines: [
+      { level: nm => passed(f, nm, 0, 's'), stroke: '--muted', dash: true },
+      ...split
+        ? [{ level: nm => passed(f, nm, tilt, 's'), stroke: '--blue' }, { level: nm => passed(f, nm, tilt, 'p'), stroke: '--red' }]
+        : [{ level: now, stroke: '--heading' }],
+    ],
+    marks: f.laser ? [{ nm: LASER, text: 'Laser' }] : [],
+  });
+  $('reading').textContent = pointed
+    ? `At ${Math.round(pointed)} nm, ${percent(now(pointed))} goes through. Straight on it was ${percent(passed(f, pointed, 0, 's'))}.`
+    : 'Point at the chart to read a value.';
+}
+
+function drawScene() {
+  const { f, tilt, through, back } = view, { ctx, w, h } = prepare($('scene'));
+  const x = w * 0.5, y = h * 0.64, a = tilt * Math.PI / 180, wide = Math.min(30, h * 0.11), far = w + h;
+  const along = [Math.sin(a), -Math.cos(a)]; // up the face of the filter
+  const reach = wide / 2 / Math.cos(a); // half the length of filter the beam covers
+  const top = [x + along[0] * reach, y + along[1] * reach], low = [x - along[0] * reach, y - along[1] * reach];
+  const beam = ([dx, dy], fill, opacity) => {
+    ctx.globalAlpha = opacity; ctx.fillStyle = fill;
+    path(ctx, [top, [top[0] + dx * far, top[1] + dy * far], [low[0] + dx * far, low[1] + dy * far], low], true); ctx.fill();
+  };
+  ctx.globalCompositeOperation = 'lighter';
+  beam([-1, 0], f.laser ? css(pure(LASER)) : '#fff', 0.8);
+  beam([1, 0], css(through), 1);
+  beam([-Math.cos(2 * a), -Math.sin(2 * a)], css(back), 1);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+
+  const size = h * 0.3;
+  if (tilt) { // where the filter was, and the angle turned through
+    ctx.strokeStyle = '#8791a3'; ctx.lineWidth = 1.25; ctx.setLineDash([5, 4]);
+    path(ctx, [[x, y - size], [x, y + size]]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(x, y, size * 0.86, -Math.PI / 2, a - Math.PI / 2);
+    ctx.stroke();
+  }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.fillStyle = 'rgb(190 215 245 / 0.55)'; ctx.strokeStyle = '#dce8f8'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.rect(0, -size, 7, 2 * size); ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  ctx.font = "13px 'Segoe UI', system-ui, sans-serif"; ctx.fillStyle = '#e2e6f0'; ctx.textAlign = 'left';
+  ctx.fillText(f.laser ? 'Red laser' : 'White light', 12, y + wide / 2 + 20);
+  ctx.textAlign = 'right'; ctx.fillText('Goes through', w - 12, y + wide / 2 + 20);
+}
+
+followPointer($('chart'), drawCurve);
+refresh();
+new ResizeObserver(refresh).observe($('chart'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refresh);
+</script>
+</body>
+</html>

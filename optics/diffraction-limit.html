@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diffraction limit</title>
+<meta name="description" content="Shrink the opening of a perfect lens and see why it can never make a perfect point of light.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+    --glass: #a9c4e6; --blue: #2563eb; --near: #c2410c; --middle: #0f766e; --far: #7c3aed;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+      --glass: #48658c; --blue: #6ea0ff; --near: #ff9a5c; --middle: #4fd1c0; --far: #c0a3ff;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; }
+  h1 { font-size: 22px; font-weight: 600; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: end; }
+  button, select, input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; }
+  :focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .buttons button { min-height: 36px; padding: 4px 12px; cursor: pointer; color: var(--heading); }
+  .buttons button:hover { background: var(--surface-2); }
+  .buttons button[aria-pressed=true] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  label, .label { display: block; font-size: 13px; color: var(--muted); }
+  .label { margin-bottom: 3px; }
+  input[type=range] { display: block; width: 240px; height: 36px; padding: 0; accent-color: var(--heading); border: 0; background: none; }
+  .check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 15px; color: var(--text); cursor: pointer; }
+  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--heading); }
+  output { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #verdict { font-size: 18px; font-weight: 600; color: var(--heading); min-height: 1.5em; }
+  .views { display: grid; gap: 16px; align-items: start; }
+  figure { min-width: 0; }
+  figcaption { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  canvas { display: block; width: 100%; }
+  .picture { border-radius: 6px; background: #000; }
+  dl { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  .note { margin-top: 6px; max-width: 80ch; }
+  footer { font-size: 13px; color: var(--muted); max-width: 80ch; display: grid; gap: 6px; }
+  footer a { color: var(--heading); }
+  @media (max-width: 760px) {
+    .views { grid-template-columns: minmax(0, 1fr) !important; }
+    .controls > label:not(.check), .controls input[type=range] { width: 100%; }
+    .menu { margin-left: 0; }
+  }
+  .views { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+  #image { aspect-ratio: 1; }
+  #curve { height: 400px; }
+  #waves { height: 300px; margin-top: 10px; }
+  @media (max-width: 760px) { #curve { height: 260px; } }
+  #why-controls { margin-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Diffraction limit</h1>
+  <p>See why even a perfect lens can’t make a perfect point</p>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html">Optics tools</a>
+    <a href="visualisers.html" aria-current="true">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+</header>
+<main>
+  <div class="panel controls">
+    <label>Lens opening <output id="opening-text" for="opening"></output>
+      <input id="opening" type="range" min="0" max="100" step="1" value="40"></label>
+    <label>Colour of light <output id="wave-text" for="wave"></output>
+      <input id="wave" type="range" min="420" max="680" step="5" value="550"></label>
+    <div><div class="label">Look at</div><div class="buttons" id="subject" role="group" aria-label="Look at">
+      <button type="button" value="one">One star</button><button type="button" value="two">Two stars</button><button type="button" value="letters">Tiny letters</button></div></div>
+    <label id="gap-label">Gap between the stars <output id="gap-text" for="gap"></output>
+      <input id="gap" type="range" min="1" max="50" step="0.5" value="12"></label>
+    <label class="check" id="bright-label"><input id="bright" type="checkbox"> Brighten the faint rings</label>
+  </div>
+  <p id="verdict" role="status"></p>
+  <div class="panel">
+    <div class="views">
+      <figure><figcaption>What the lens makes, hugely magnified</figcaption><canvas id="image" class="picture" width="400" height="400" role="img"></canvas></figure>
+      <figure><figcaption>Brightness across the middle</figcaption><canvas id="curve" role="img"></canvas></figure>
+    </div>
+    <dl id="facts"></dl>
+  </div>
+  <div class="panel">
+    <h2>Why it happens</h2>
+    <p class="note">Light is a wave. Every part of the opening sends light to the image, and those waves add up. In the exact centre they all arrive in step, so it is bright. Move away from the centre and the waves from one side travel further than the waves from the other, so they start to cancel.</p>
+    <div id="why-controls"><label>Distance from the centre <output id="probe-text" for="probe"></output>
+      <input id="probe" type="range" min="0" max="2.5" step="0.01" value="0"></label></div>
+    <canvas id="waves" role="img"></canvas>
+    <p class="note" id="why"></p>
+    <p class="note">With a smaller opening, you have to move further from the centre before the waves get out of step. That is why a smaller opening makes a bigger spot.</p>
+  </div>
+  <footer>
+    <p>The central spot, out to the first dark ring, is called the Airy disc. Its radius is 1.22 × wavelength × f-number. Two stars are just separable when the gap between them equals that radius, which is known as the Rayleigh criterion.</p>
+    <p>The lens is a perfect 100 mm lens with a round opening and light of one colour. Real lenses add their own errors, which often matter more at wide openings. Each picture is shown at the same brightness, although a smaller opening lets in less light.</p>
+  </footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const colour = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const digits = (v, n = 3) => Number(v.toPrecision(n)).toLocaleString('en-GB', { maximumFractionDigits: 6 });
+const toSrgb = v => v <= 0 ? 0 : v >= 1 ? 255 : 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+function prepare(canvas) {
+  const w = canvas.clientWidth, h = canvas.clientHeight, ratio = devicePixelRatio || 1;
+  canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+  ctx.font = "12px 'Segoe UI', system-ui, sans-serif";
+  return { ctx, w, h };
+}
+function path(ctx, points, close) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  if (close) ctx.closePath();
+}
+function facts(id, rows) {
+  $(id).innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+}
+let queued = false;
+function refresh() { // at most one redraw per frame, however fast a slider moves
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; update(); });
+}
+
+// ---------- Fourier transform ----------
+const SIZE = 512;
+const COS = new Float64Array(SIZE / 2), SIN = new Float64Array(SIZE / 2), REVERSED = new Uint16Array(SIZE);
+for (let i = 0; i < SIZE / 2; i++) { COS[i] = Math.cos(2 * Math.PI * i / SIZE); SIN[i] = -Math.sin(2 * Math.PI * i / SIZE); }
+for (let i = 1; i < SIZE; i++) REVERSED[i] = (REVERSED[i >> 1] >> 1) | (i & 1 ? SIZE / 2 : 0);
+function fftLine(re, im) {
+  for (let i = 0; i < SIZE; i++) {
+    const j = REVERSED[i];
+    if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let half = 1, step = SIZE / 2; half < SIZE; half *= 2, step /= 2) {
+    for (let i = 0; i < SIZE; i += 2 * half) {
+      for (let k = 0; k < half; k++) {
+        const c = COS[k * step], s = SIN[k * step], a = i + k, b = a + half;
+        const x = re[b] * c - im[b] * s, y = re[b] * s + im[b] * c;
+        re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y;
+      }
+    }
+  }
+}
+const lineRe = new Float64Array(SIZE), lineIm = new Float64Array(SIZE);
+// Forward transform in place. The inverse is the same with re and im swapped, divided by SIZE².
+function fft2(re, im) {
+  for (let y = 0; y < SIZE; y++) fftLine(re.subarray(y * SIZE, (y + 1) * SIZE), im.subarray(y * SIZE, (y + 1) * SIZE));
+  for (let x = 0; x < SIZE; x++) {
+    for (let y = 0; y < SIZE; y++) { lineRe[y] = re[y * SIZE + x]; lineIm[y] = im[y * SIZE + x]; }
+    fftLine(lineRe, lineIm);
+    for (let y = 0; y < SIZE; y++) { re[y * SIZE + x] = lineRe[y]; im[y * SIZE + x] = lineIm[y]; }
+  }
+}
+
+// Rows of block letters on a 5 × 5 grid, as on an eye chart. Returns 1 inside a letter and 0 outside.
+const LETTERS = { E: '1111110000111101000011111', F: '1111110000111101000010000', H: '1000110001111111000110001', L: '1000010000100001000011111', T: '1111100100001000010000100', P: '1111110001111111000010000', O: '1111110001100011000111111', N: '1000111001101011001110001', Z: '1111100010001000100011111' };
+function letterChart(rows) { // each row: { text, cell (pixels per grid square), y (top) }
+  const out = new Float64Array(SIZE * SIZE);
+  for (const { text, cell, y } of rows) {
+    const width = (text.length * 7 - 2) * cell, left = Math.round((SIZE - width) / 2);
+    [...text].forEach((letter, i) => [...LETTERS[letter]].forEach((bit, j) => {
+      if (bit === '0') return;
+      const x0 = left + (i * 7 + j % 5) * cell, y0 = y + Math.floor(j / 5) * cell;
+      for (let v = 0; v < cell; v++) for (let u = 0; u < cell; u++) out[(y0 + v) * SIZE + x0 + u] = 1;
+    }));
+  }
+  return out;
+}
+
+// ---------- Optics ----------
+const FOCAL = 100, FIELD = 80, VIEW = 400, PIXEL = FIELD / VIEW; // mm, then µm across, pixels across, and µm per pixel
+function besselJ1(x) { // power series, or the integral form for larger x
+  if (Math.abs(x) < 4) {
+    let term = x / 2, sum = term;
+    for (let k = 1; k < 30; k++) { term *= -(x * x / 4) / (k * (k + 1)); sum += term; }
+    return sum;
+  }
+  const steps = 64 + Math.ceil(Math.abs(x));
+  let sum = 0;
+  for (let i = 0; i < steps; i++) { const t = Math.PI * (i + 0.5) / steps; sum += Math.cos(t - x * Math.sin(t)); }
+  return sum / steps;
+}
+const TABLE_STEP = 0.02, amplitudes = Float64Array.from({ length: 12000 }, (_, i) => i ? 2 * besselJ1(i * TABLE_STEP) / (i * TABLE_STEP) : 1);
+// Wave height at v, compared with the centre, where v = π × distance / (wavelength × f-number).
+function amplitude(v) {
+  const t = Math.abs(v) / TABLE_STEP, i = Math.floor(t);
+  return i + 1 < amplitudes.length ? amplitudes[i] + (amplitudes[i + 1] - amplitudes[i]) * (t - i) : 0;
+}
+const spot = (distance, scale) => amplitude(Math.PI * distance / scale) ** 2; // scale = wavelength × f-number
+
+// Approximate screen colour for a wavelength, as linear red, green and blue.
+function lightColour(nm) {
+  const g = (m, a, b) => Math.exp(-0.5 * ((nm - m) / (nm < m ? a : b)) ** 2); // fit to CIE 1931 by Wyman, Sloan and Shirley
+  const x = 1.056 * g(599.8, 37.9, 31) + 0.362 * g(442, 16, 26.7) - 0.065 * g(501.1, 20.4, 26.2);
+  const y = 0.821 * g(568.8, 46.9, 40.5) + 0.286 * g(530.9, 16.3, 31.1);
+  const z = 1.217 * g(437, 11.8, 36) + 0.681 * g(459, 26, 13.8);
+  const rgb = [3.2406 * x - 1.5372 * y - 0.4986 * z, -0.9689 * x + 1.8758 * y + 0.0415 * z, 0.0557 * x - 0.204 * y + 1.057 * z].map(v => Math.max(v, 0));
+  const most = Math.max(...rgb);
+  return rgb.map(v => 0.06 + 0.94 * v / most);
+}
+
+// ---------- Picture ----------
+const letterRe = letterChart([{ text: 'HE', cell: 24, y: 86 }, { text: 'TOP', cell: 12, y: 236 }, { text: 'LENZ', cell: 6, y: 326 }, { text: 'FHTPO', cell: 3, y: 386 }]);
+const letterIm = new Float64Array(SIZE * SIZE);
+fft2(letterRe, letterIm);
+function blurredLetters(scale) {
+  const re = new Float64Array(SIZE * SIZE), im = new Float64Array(SIZE * SIZE);
+  for (let v = 0; v < SIZE; v++) for (let u = 0; u < SIZE; u++) {
+    // How well a perfect round lens passes detail this fine: 1 for coarse detail, 0 beyond the cut-off.
+    const q = Math.hypot(u < SIZE / 2 ? u : u - SIZE, v < SIZE / 2 ? v : v - SIZE) / (SIZE * PIXEL) * scale;
+    if (q >= 1) continue;
+    const pass = 2 / Math.PI * (Math.acos(q) - q * Math.sqrt(1 - q * q)) / (SIZE * SIZE), i = v * SIZE + u;
+    re[i] = letterRe[i] * pass; im[i] = letterIm[i] * pass;
+  }
+  fft2(im, re);
+  return re;
+}
+function drawImage(s) {
+  const ctx = $('image').getContext('2d'), image = ctx.createImageData(VIEW, VIEW), tint = lightColour(s.nm);
+  const letters = s.subject === 'letters' && blurredLetters(s.scale), edge = (SIZE - VIEW) / 2;
+  const half = s.subject === 'two' ? s.gap / 2 : 0, gain = $('bright').checked && !letters ? 30 : 1;
+  for (let y = 0; y < VIEW; y++) for (let x = 0; x < VIEW; x++) {
+    let v;
+    if (letters) v = letters[(y + edge) * SIZE + x + edge];
+    else {
+      v = 0;
+      const X = (x + 0.5) * PIXEL - FIELD / 2, Y = (y + 0.5) * PIXEL - FIELD / 2;
+      v = half ? spot(Math.hypot(X - half, Y), s.scale) + spot(Math.hypot(X + half, Y), s.scale) : spot(Math.hypot(X, Y), s.scale);
+    }
+    const p = 4 * (y * VIEW + x);
+    for (let c = 0; c < 3; c++) image.data[p + c] = toSrgb(v * gain * tint[c]);
+    image.data[p + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+  ctx.strokeStyle = ctx.fillStyle = '#fff'; ctx.lineWidth = 2; ctx.font = "13px 'Segoe UI', system-ui, sans-serif";
+  path(ctx, [[12, 388], [12 + 10 / PIXEL, 388]]); ctx.stroke(); ctx.fillText('0.01 mm', 12, 381);
+}
+function drawCurve(s) {
+  const { ctx, w, h } = prepare($('curve')), base = h - 34, top = 24, two = s.subject === 'two';
+  const X = x => (x + FIELD / 2) / FIELD * w, one = x => spot(x, s.scale), half = two ? s.gap / 2 : 0;
+  const both = x => two ? one(x - half) + one(x + half) : one(x);
+  const most = two ? Math.max(1, 2 * one(half)) : 1, Y = v => base - v / most * (base - top);
+  const line = (f, name, width, dash = []) => {
+    ctx.strokeStyle = colour(name); ctx.lineWidth = width; ctx.setLineDash(dash);
+    path(ctx, Array.from({ length: 2001 }, (_, i) => { const x = FIELD * (i / 2000 - 0.5); return [X(x), Y(f(x))]; }));
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  ctx.strokeStyle = colour('--border'); ctx.lineWidth = 1; path(ctx, [[0, base], [w, base]]); ctx.stroke();
+  ctx.fillStyle = colour('--muted'); ctx.textAlign = 'center';
+  for (let x = -30; x <= 30; x += w < 420 ? 30 : 10) ctx.fillText(digits(Math.abs(x) / 1000), X(x), base + 16);
+  ctx.fillText('Distance from the centre (mm)', w / 2, h - 3);
+  if (!two) {
+    ctx.fillStyle = colour('--accent'); ctx.globalAlpha = 0.25; ctx.fillRect(X(-s.radius), top, X(s.radius) - X(-s.radius), base - top); ctx.globalAlpha = 1;
+    ctx.fillStyle = colour('--text'); ctx.fillText('Airy disc', w / 2, 15);
+  } else {
+    line(x => one(x - half), '--near', 1.5, [5, 4]); line(x => one(x + half), '--far', 1.5, [5, 4]);
+    ctx.fillStyle = colour('--text'); ctx.fillText('Dashed: each star alone. Solid: both together.', w / 2, 15);
+  }
+  line(both, '--blue', 2.5);
+}
+
+// ---------- Why ----------
+function drawWaves(s) {
+  const { ctx, w, h } = prepare($('waves')), strips = 7, left = w < 500 ? 92 : 170, sumTop = h - 86, row = (sumTop - 24) / strips, cycles = 4;
+  const across = Math.PI * s.probe; // the phase from the centre of the opening to its edge
+  const wave = (mid, height, shift, name, width) => {
+    ctx.strokeStyle = colour(name); ctx.lineWidth = width;
+    path(ctx, Array.from({ length: 400 }, (_, i) => { const t = i / 399; return [left + t * (w - left - 4), mid - height * Math.cos(2 * Math.PI * cycles * t - shift)]; }));
+    ctx.stroke();
+  };
+  ctx.fillStyle = colour('--muted'); ctx.textAlign = 'left';
+  ctx.fillText(w < 500 ? 'Light from the:' : 'Light arriving from the:', 0, 12);
+  for (let i = 0; i < strips; i++) {
+    const u = 1 - 2 * (i + 0.5) / strips, mid = 24 + row * (i + 0.5);
+    if (i === 0 || i === 3 || i === 6) ctx.fillText(['top edge', '', '', 'middle', '', '', 'bottom edge'][i], 0, mid + 4);
+    wave(mid, row * 0.42 * Math.sqrt(1 - u * u), across * u, '--field', 1.5); // a round opening is narrower towards its edges
+  }
+  ctx.strokeStyle = colour('--border'); ctx.lineWidth = 1; path(ctx, [[0, sumTop + 4], [w, sumTop + 4]]); ctx.stroke();
+  ctx.fillStyle = colour('--text'); ctx.fillText('All added up', 0, h - 38);
+  wave(h - 42, 34 * amplitude(across), 0, '--blue', 3);
+}
+
+// ---------- Page ----------
+let subject = 'one';
+const mm = um => `${digits(um / 1000, 2)} mm`;
+function update() {
+  const opening = 50 * (2 / 50) ** (1 - $('opening').value / 100), nm = +$('wave').value, N = FOCAL / opening;
+  const s = { subject, nm, N, scale: nm / 1000 * N, gap: +$('gap').value, probe: +$('probe').value };
+  s.radius = 1.21967 * s.scale;
+  for (const b of $('subject').children) b.setAttribute('aria-pressed', b.value === subject);
+  $('gap-label').hidden = subject !== 'two'; $('bright-label').hidden = subject === 'letters';
+  $('opening-text').textContent = `${digits(opening, 2)} mm wide (f/${digits(N, 2)})`;
+  const hue = nm < 450 ? 'violet' : nm < 495 ? 'blue' : nm < 570 ? 'green' : nm < 590 ? 'yellow' : nm < 620 ? 'orange' : 'red';
+  $('wave-text').textContent = `${hue}, ${nm} nm`;
+  $('gap-text').textContent = mm(s.gap);
+  const ratio = s.gap / s.radius;
+  $('verdict').textContent = subject === 'one' ? `The smallest spot this lens can make is ${mm(2 * s.radius)} across.`
+    : subject === 'letters' ? `Detail finer than about ${mm(s.radius)} is lost.`
+    : ratio >= 1.3 ? 'You can see two stars.' : ratio >= 0.98 ? 'You can only just see two stars.' : ratio > 0.78 ? 'The two stars are almost one.' : 'The two stars have merged into one blob.';
+  facts('facts', [
+    ['Width of the central spot', mm(2 * s.radius)],
+    ['Smallest gap that shows as two', mm(s.radius)],
+    ['Width if light were only rays', 'zero'],
+  ]);
+  drawImage(s); drawCurve(s); drawWaves(s);
+  $('probe-text').textContent = mm(s.probe * s.scale);
+  const bright = amplitude(Math.PI * s.probe) ** 2;
+  $('why').textContent = s.probe < 0.02 ? 'All the waves are in step, so this is the brightest place.'
+    : `Light from the two edges is ${digits(s.probe, 2)} wavelengths out of step. ${bright < 0.0005 ? 'The waves cancel completely: this is a dark ring.' : `The brightness here is ${bright < 0.1 ? digits(bright * 100, 2) : Math.round(bright * 100)}% of the centre.`}`;
+  $('image').setAttribute('aria-label', $('verdict').textContent);
+  $('curve').setAttribute('aria-label', `Brightness curve. ${$('verdict').textContent}`);
+  $('waves').setAttribute('aria-label', $('why').textContent);
+}
+for (const b of $('subject').children) b.addEventListener('click', () => { subject = b.value; refresh(); });
+for (const id of ['opening', 'wave', 'gap', 'bright', 'probe']) $(id).addEventListener('input', refresh);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', refresh);
+new ResizeObserver(refresh).observe($('curve'));
+</script>
+</body>
+</html>

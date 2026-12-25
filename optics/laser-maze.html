@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laser maze</title>
+<meta name="description" content="A puzzle game: turn mirrors, prisms, beam splitters and dichroic mirrors to steer laser beams onto their targets.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --on-heading: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --on-heading: #181b22;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 18px; font-weight: 600; color: var(--heading); }
+  h3 { font-size: 15px; font-weight: 600; color: var(--heading); margin-bottom: 8px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) 284px; grid-template-rows: auto 1fr; gap: 14px 24px; }
+  .play { grid-row: 1 / 3; }
+  #intro { margin-top: 4px; color: var(--muted); }
+  #board { display: block; width: 100%; border-radius: 8px; background: #11141c; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-top: 12px; }
+  .status p { font-variant-numeric: tabular-nums; }
+  .status .won { font-weight: 600; color: var(--heading); }
+  button {
+    min-height: 40px; padding: 0 12px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  button:hover { background: var(--surface-2); }
+  button.primary { color: var(--on-heading); background: var(--heading); border-color: var(--heading); font-weight: 600; white-space: nowrap; }
+  button:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .actions button[aria-pressed=true] { background: var(--surface-2); border-color: var(--heading); box-shadow: inset 0 0 0 1px var(--heading); }
+  .key { list-style: none; padding: 0; display: grid; gap: 10px; }
+  .key li { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: start; font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .key svg { width: 40px; height: 40px; border-radius: 5px; background: #11141c; }
+  .key b { font-weight: 600; color: var(--text); }
+  .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin-top: 12px; }
+  .levels button { min-height: 44px; padding: 0; font-variant-numeric: tabular-nums; }
+  .levels .done { background: var(--surface-2); border-color: transparent; }
+  .levels .done::after { content: ' ✓'; }
+  .levels [aria-current] { color: var(--on-heading); background: var(--heading); border-color: var(--heading); }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .piece { cursor: pointer; outline: none; }
+  .piece .pad { fill: #232838; stroke: #3b4359; stroke-width: 1.5; }
+  .piece:hover .pad { fill: #2d3449; }
+  .piece:focus-visible .pad { stroke: #ffc107; stroke-width: 4; }
+  .piece .turn { transition: transform .15s ease-out; }
+  .won .piece { cursor: default; }
+  @media (prefers-reduced-motion: reduce) { .piece .turn { transition: none; } }
+  @media (max-width: 720px) {
+    .game { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .play { grid-row: auto; }
+    .about { order: -1; }
+    section { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html">Optics tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html" aria-current="true">Games</a>
+  </nav>
+  <h1>Laser maze</h1>
+  <p>Turn the optics to steer every beam onto its target</p>
+</div></header>
+
+<main>
+  <section class="game">
+    <div class="play">
+      <svg id="board" role="group" aria-label="Puzzle board"></svg>
+      <div class="status">
+        <p id="status" role="status"></p>
+        <button id="next" class="primary" type="button" hidden>Next level</button>
+      </div>
+    </div>
+    <div class="about">
+      <h2 id="title"></h2>
+      <p id="intro"></p>
+    </div>
+    <div>
+      <div class="actions">
+        <button id="reverse" type="button" aria-pressed="false">Turn other way</button>
+        <button id="hint" type="button">Hint</button>
+        <button id="restart" type="button">Restart</button>
+      </div>
+      <h3>On this board</h3>
+      <ul class="key" id="key"></ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>Levels</h2>
+    <div class="levels" id="levels"></div>
+    <p class="hint">Play them in any order. Finished levels are remembered in this browser.</p>
+  </section>
+</main>
+
+<script>
+'use strict';
+// Directions are 0 to 7 in 45° steps clockwise from "right". Colours are bit masks: red 1, green 2, blue 4.
+// Every piece has 8 positions. Plates (mirror, splitter, dichroic) turn 22.5° a step, prisms turn 45°.
+const DX = [1, 1, 0, -1, -1, -1, 0, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
+
+// Directions of the light leaving a piece, for one colour travelling in direction d. Empty if the light is lost.
+function leaving(piece, turn, d, colour) {
+  if (piece.type === 'prism') {
+    // Right-angle prism with its long face centred on the cell; `turn` is the way that face points.
+    const from = (d - turn) & 7;
+    if (from === 7) return [(turn + 5) & 7];  // in through one short face, out through the other
+    if (from === 1) return [(turn + 3) & 7];
+    if (from === 4) return [turn];            // in through the long face, straight back out
+    return [];
+  }
+  const reflected = (turn - d) & 7;
+  if (reflected === d) return [];             // edge-on
+  if (piece.type === 'mirror') return [reflected];
+  if (piece.type === 'splitter') return [d, reflected];
+  return [colour & piece.colour ? reflected : d]; // dichroic
+}
+
+// Follows the light. Returns the colours on each unit of the beam's path, the colours at each target,
+// and the first piece met that has no position in `turns` (used by the solver).
+function trace(level, turns) {
+  const at = new Map();
+  const add = (kind, list) => list.forEach((item, i) => at.set(item.x + ',' + item.y, { kind, item, i }));
+  add('wall', level.walls); add('source', level.sources); add('target', level.targets); add('piece', level.pieces);
+  const beams = new Map(), received = level.targets.map(() => 0);
+  let unknown = -1, lost = 0;
+  for (const colour of [1, 2, 4]) {
+    const seen = new Set();
+    const queue = level.sources.filter(s => s.colour & colour).map(s => [s.x, s.y, s.dir]);
+    while (queue.length) {
+      const [x, y, d] = queue.pop(), key = x + ',' + y + ',' + d;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      beams.set(key, beams.get(key) | colour);
+      const nx = x + DX[d], ny = y + DY[d];
+      if (nx < 0 || ny < 0 || nx >= level.size || ny >= level.size) { lost++; continue; }
+      const hit = at.get(nx + ',' + ny);
+      if (!hit) queue.push([nx, ny, d]);
+      else if (hit.kind === 'target') received[hit.i] |= colour;
+      else if (hit.kind === 'piece') {
+        if (turns[hit.i] == null) { unknown = hit.i; continue; }
+        const out = leaving(hit.item, turns[hit.i], d, colour);
+        if (!out.length) lost++;
+        for (const o of out) queue.push([nx, ny, o]);
+      } else lost++;
+    }
+  }
+  return { beams, received, unknown, lost, won: received.every((c, i) => c === level.targets[i].colour) };
+}
+// Each level has exactly one solution. Sources are [x, y, direction, colours], targets [x, y, colours],
+// pieces [type, x, y, start position, solved position, dichroic colour].
+const LEVELS = [
+  [5,[[4,0,4,1]],[[0,4,1]],[],[['m',0,0,4,6]]],
+  [6,[[0,0,0,1]],[[0,5,1]],[[2,3]],[['m',5,0,1,2],['m',5,5,7,6]]],
+  [6,[[0,0,0,1]],[[4,5,1]],[[3,5],[5,1],[5,2]],[['m',5,0,4,3],['m',0,5,3,1],['m',0,1,2,7]]],
+  [7,[[1,2,0,1]],[[0,6,1]],[[2,6],[0,4],[6,1]],[['m',6,2,4,2],['m',6,6,6,7],['m',0,0,7,5],['m',6,0,6,3]]],
+  [7,[[6,0,2,1]],[[1,2,1]],[[3,0],[5,4],[5,6]],[['m',6,6,0,7],['m',0,0,6,7],['m',0,5,6,1],['m',5,0,6,1],['m',5,2,7,6]]],
+  [6,[[5,5,6,1]],[[0,5,1]],[[1,4],[2,1],[1,3],[4,1]],[['m',5,0,7,2],['p',0,0,0,5]]],
+  [7,[[0,6,6,1]],[[6,1,1]],[[6,5],[4,5],[3,2],[6,6]],[['m',0,0,5,6],['p',5,0,2,7],['p',5,6,6,1],['m',1,6,1,3]]],
+  [7,[[0,5,6,1]],[[3,1,1]],[[2,3],[1,4],[2,1],[6,6]],[['p',0,0,2,5],['m',6,0,0,3],['m',0,6,4,3],['p',4,6,4,1],['p',4,1,3,7]]],
+  [6,[[5,0,2,1]],[[0,5,1],[1,0,1]],[[4,0],[3,0],[0,2],[0,0]],[['s',5,4,5,7],['m',5,5,1,6]]],
+  [7,[[5,0,2,1]],[[4,2,1],[6,6,1]],[[1,3],[0,4],[3,4],[3,0],[0,5],[0,0]],[['m',5,6,3,6],['s',2,6,1,3],['m',6,2,0,1],['m',0,6,0,3]]],
+  [7,[[6,6,4,1]],[[6,0,1],[1,1,1],[3,1,1]],[[0,2],[5,3],[0,3],[5,5],[5,0],[6,1]],[['s',2,6,3,2],['s',1,6,4,2],['m',2,0,4,7],['m',0,6,6,3]]],
+  [8,[[2,1,0,1]],[[7,0,1],[0,6,1],[7,6,1]],[[6,5],[4,6],[7,2],[7,7],[3,2],[3,6]],[['m',7,1,7,3],['s',6,2,2,4],['m',7,3,1,3],['m',1,7,5,1],['p',1,0,1,5],['s',6,0,2,3]]],
+  [6,[[0,5,0,3]],[[4,0,1],[0,0,2]],[[0,3],[2,3],[0,1],[3,2],[0,2],[1,4]],[['d',4,5,7,6,1],['m',5,5,4,5]]],
+  [7,[[6,6,6,7]],[[0,4,4],[3,6,1],[0,6,2]],[[2,6],[2,0],[5,2],[1,2],[0,2],[0,1]],[['d',6,4,7,2,4],['m',6,0,7,1],['d',3,3,1,5,1]]],
+  [7,[[0,0,0,7]],[[1,6,2],[0,1,4],[0,6,1]],[[3,6],[3,4],[6,1],[5,2],[5,3],[6,2]],[['d',1,0,3,2,2],['d',2,0,5,2,4],['m',6,0,2,3],['m',2,5,0,6],['p',0,5,6,3]]],
+  [7,[[2,1,2,1],[0,5,6,4]],[[0,6,5]],[[1,3],[6,3],[4,3],[6,2],[3,1],[5,2]],[['d',2,6,7,6,1],['m',6,6,1,5],['m',0,0,1,7]]],
+  [8,[[6,5,4,4],[7,6,4,1],[0,1,2,2]],[[7,2,7]],[[6,4],[1,1],[4,7],[1,0],[1,7],[7,4]],[['d',7,1,6,1,4],['m',7,0,0,1],['d',1,6,4,3,1],['m',0,7,4,1],['m',3,5,0,3]]],
+  [8,[[7,6,6,3]],[[0,3,2],[6,5,1],[1,7,1],[1,2,2]],[[2,4],[6,4],[6,7],[2,5],[4,5],[7,7]],[['s',7,2,6,2],['m',7,0,3,2],['m',1,0,0,5],['d',4,3,6,5,2],['d',6,2,5,7,1]]],
+  [8,[[6,7,4,7]],[[7,5,4],[7,1,3],[6,0,1],[5,0,6]],[[3,5],[5,2],[3,4],[5,5],[2,6],[1,2]],[['m',0,7,7,2],['s',0,5,7,5],['p',0,1,7,5],['d',3,2,3,1,1],['m',3,3,7,1],['d',3,1,3,1,4]]],
+  [8,[[6,5,2,7]],[[0,6,2],[1,0,4],[7,0,1],[2,2,1],[0,4,4]],[[0,3],[0,7],[5,7],[5,1],[5,5],[0,1]],[['d',6,6,3,6,2],['p',6,7,4,3],['m',7,7,5,6],['s',7,4,5,2],['d',7,1,7,1,4],['d',2,4,0,2,1],['m',1,7,3,1]]],
+].map(([size, sources, targets, walls, pieces]) => ({
+  size,
+  sources: sources.map(([x, y, dir, colour]) => ({ x, y, dir, colour })),
+  targets: targets.map(([x, y, colour]) => ({ x, y, colour })),
+  walls: walls.map(([x, y]) => ({ x, y })),
+  pieces: pieces.map(([type, x, y, start, solution, colour]) => ({ type: { m: 'mirror', p: 'prism', s: 'splitter', d: 'dichroic' }[type], x, y, start, solution, colour })),
+}));
+
+const INTROS = {
+  1: 'Tap the mirror to turn it until the beam reaches the target.',
+  3: 'Beams can travel diagonally too. Each tap turns a mirror by 22.5°, which swings the beam by 45°.',
+  6: 'New piece: a right-angle prism. It turns the beam through 90°, but only when the light goes in square to a face.',
+  9: 'New piece: a beam splitter. Half the light goes straight on and half is reflected. Light every target at once.',
+  13: 'New piece: a dichroic mirror. It reflects one colour and lets the others through. Each target needs exactly the colours on its label.',
+  16: 'Now the other way round: bring the colours together on one target.',
+  18: 'Splitters and dichroic mirrors together.',
+};
+const COLOURS = ['#000', '#ff5a5a', '#4ade80', '#ffe14d', '#5aa2ff', '#ff6bf0', '#4de8f0', '#ffffff'];
+const COLOUR_NAMES = ['none', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
+const LETTERS = ['', 'R', 'G', 'Y', 'B', 'M', 'C', 'W'];
+const KEY = {
+  source: ['Laser', 'Fixed. The beam starts here.'],
+  target: ['Target', 'Fixed. Its ring fills in when it gets the right light.'],
+  mirror: ['Mirror', 'Reflects from both sides.'],
+  prism: ['Prism', 'Turns light 90° off its long face. At other angles the light is lost.'],
+  splitter: ['Beam splitter', 'Half passes, half is reflected.'],
+  dichroic: ['Dichroic mirror', 'Reflects the colour on its label and passes the rest.'],
+  wall: ['Block', 'Stops the light.'],
+};
+const CELL = 60;
+const $ = id => document.getElementById(id);
+
+let number = 1, level, turns, angles, count, hinted, won;
+let progress = {};
+try { progress = JSON.parse(localStorage.getItem('laser-maze')) || {}; } catch { /* storage is blocked, so play without it */ }
+
+const centre = ({ x, y }) => `translate(${(x + .5) * CELL} ${(y + .5) * CELL})`;
+const stepAngle = piece => piece.type === 'prism' ? 45 : 22.5;
+
+function shape(kind, colour, labelled) {
+  const c = COLOURS[colour];
+  switch (kind) {
+    case 'mirror': return '<rect x="-24" y="-3.5" width="48" height="7" rx="2" fill="#c9d2e3"/><path d="M-24 0H24" stroke="#6d7890" stroke-width="1.5"/>';
+    case 'splitter': return '<rect x="-24" y="-4.5" width="48" height="9" rx="2" fill="#8fc7ff" fill-opacity=".3" stroke="#a9d4ff" stroke-width="1.5"/><path d="M-21 0H21" stroke="#e6f3ff" stroke-width="2" stroke-dasharray="5 4"/>';
+    case 'dichroic': return `<rect x="-24" y="-4.5" width="48" height="9" rx="2" fill="${c}" fill-opacity=".45" stroke="${c}" stroke-width="1.5"/>`;
+    case 'prism': return '<path d="M0 -23V23L-23 0Z" fill="#8fc7ff" fill-opacity=".28" stroke="#a9d4ff" stroke-width="2" stroke-linejoin="round"/>';
+    case 'wall': return '<rect x="-25" y="-25" width="50" height="50" rx="4" fill="#4a5268"/><path d="M-17 -17L17 17M17 -17L-17 17" stroke="#363d50" stroke-width="3"/>';
+    case 'source': return `<rect x="-24" y="-13" width="36" height="26" rx="4" fill="#5b6680"/><rect x="12" y="-7" width="10" height="14" rx="2" fill="${c}"/>`;
+    case 'target': return `<circle r="19" fill="#11141c" stroke="${c}" stroke-width="3"/><circle class="fill" r="13" fill="${c}" opacity="0"/>` +
+      (labelled ? '' : `<circle class="dot" r="4" fill="${c}"/>`);
+  }
+}
+const letter = (colour, x, y, size) => `<text class="letter" x="${x}" y="${y}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${COLOURS[colour]}">${LETTERS[colour]}</text>`;
+
+// Several colours are in play, so targets and lasers need labels as well as colour.
+const isColourLevel = () => level.sources.some(s => s.colour !== 1);
+
+function load(n) {
+  number = n;
+  level = LEVELS[n - 1];
+  restart();
+  const labelled = isColourLevel(), side = level.size * CELL;
+  let holes = '';
+  for (let i = 0; i <= level.size; i++) for (let j = 0; j <= level.size; j++) holes += `<circle cx="${i * CELL}" cy="${j * CELL}" r="2"/>`;
+  const board = $('board');
+  board.setAttribute('viewBox', `0 0 ${side} ${side}`);
+  board.innerHTML = `<g fill="#2a3042">${holes}</g>` +
+    level.pieces.map((p, i) => `<g class="piece" data-i="${i}" tabindex="0" role="button" transform="${centre(p)}"><rect class="pad" x="-28" y="-28" width="56" height="56" rx="7"/></g>`).join('') +
+    level.walls.map(w => `<g transform="${centre(w)}">${shape('wall')}</g>`).join('') +
+    '<g id="beams" fill="none" stroke-linecap="round" pointer-events="none"></g>' +
+    // Optics are drawn over the beams, but the pads under them take the clicks.
+    level.pieces.map((p, i) => `<g class="piece" pointer-events="none" transform="${centre(p)}"><g class="turn" id="optic${i}">${shape(p.type, p.colour)}</g>${p.colour ? letter(p.colour, 20, -14, 14) : ''}</g>`).join('') +
+    level.sources.map(s => `<g transform="${centre(s)}" role="img" aria-label="${COLOUR_NAMES[s.colour]} laser, row ${s.y + 1}, column ${s.x + 1}"><g transform="rotate(${s.dir * 45})">${shape('source', s.colour)}</g>${labelled ? letter(s.colour, 0, 5, 14).replace(/fill="[^"]*"/, 'fill="#fff"') : ''}</g>`).join('') +
+    level.targets.map((t, i) => `<g id="target${i}" transform="${centre(t)}" role="img">${shape('target', t.colour, labelled)}${labelled ? letter(t.colour, 0, 6, 17) : ''}</g>`).join('');
+
+  $('title').textContent = `Level ${n}`;
+  $('intro').textContent = INTROS[n] || '';
+  $('intro').hidden = !INTROS[n];
+  const kinds = ['source', 'target', ...['mirror', 'prism', 'splitter', 'dichroic'].filter(k => level.pieces.some(p => p.type === k)), ...(level.walls.length ? ['wall'] : [])];
+  $('key').innerHTML = kinds.map(k => {
+    const colour = k === 'dichroic' ? level.pieces.find(p => p.colour).colour : k === 'target' ? level.targets[0].colour : level.sources[0].colour;
+    const tilt = ['mirror', 'splitter', 'dichroic'].includes(k) ? -45 : 0;
+    return `<li><svg viewBox="-32 -32 64 64" aria-hidden="true"><g transform="rotate(${tilt})">${shape(k, colour)}</g></svg><span><b>${KEY[k][0]}</b><br>${KEY[k][1]}</span></li>`;
+  }).join('');
+  draw();
+  drawLevels();
+}
+
+function restart() {
+  turns = level.pieces.map(p => p.start);
+  angles = level.pieces.map(p => p.start * stepAngle(p));
+  count = 0; hinted = false; won = false;
+}
+
+// Fewest turns from the starting position, going whichever way is shorter for each piece.
+const fewest = () => level.pieces.reduce((sum, p) => { const k = (p.solution - p.start) & 7; return sum + Math.min(k, 8 - k); }, 0);
+
+function draw() {
+  const result = trace(level, turns);
+  const paths = {};
+  for (const [key, colour] of result.beams) {
+    const [x, y, d] = key.split(',').map(Number);
+    const nx = x + DX[d], ny = y + DY[d];
+    // The same stretch of beam can be travelled both ways, so show the colours of both.
+    const mixed = colour | (result.beams.get(`${nx},${ny},${(d + 4) & 7}`) || 0);
+    const inside = nx >= 0 && ny >= 0 && nx < level.size && ny < level.size, reach = inside ? 1 : .5;
+    paths[mixed] = (paths[mixed] || '') + `M${(x + .5) * CELL} ${(y + .5) * CELL}l${DX[d] * CELL * reach} ${DY[d] * CELL * reach}`;
+  }
+  $('beams').innerHTML = Object.entries(paths).map(([c, d]) =>
+    `<path d="${d}" stroke="${COLOURS[c]}" stroke-width="13" opacity=".2"/><path d="${d}" stroke="${COLOURS[c]}" stroke-width="4"/>`).join('');
+  const labelled = isColourLevel();
+  level.targets.forEach((t, i) => {
+    const g = $('target' + i), lit = result.received[i] === t.colour;
+    g.querySelector('.fill').setAttribute('opacity', lit ? 1 : 0);
+    const mark = g.querySelector(labelled ? '.letter' : '.dot');
+    mark.setAttribute('fill', lit ? '#11141c' : COLOURS[t.colour]);
+    g.setAttribute('aria-label', `${COLOUR_NAMES[t.colour]} target, row ${t.y + 1}, column ${t.x + 1}, ${lit ? 'lit' : 'getting ' + COLOUR_NAMES[result.received[i]]}`);
+  });
+  level.pieces.forEach((p, i) => {
+    $('optic' + i).style.transform = `rotate(${angles[i]}deg)`;
+    const name = (p.colour ? COLOUR_NAMES[p.colour] + ' ' : '') + KEY[p.type][0].toLowerCase();
+    $('board').querySelector(`[data-i="${i}"]`).setAttribute('aria-label', `${name}, row ${p.y + 1}, column ${p.x + 1}, position ${turns[i] + 1} of 8`);
+  });
+
+  if (result.won && !won) {
+    won = true;
+    const old = progress[number];
+    progress[number] = hinted ? old || 0 : Math.min(old || Infinity, count);
+    try { localStorage.setItem('laser-maze', JSON.stringify(progress)); } catch { /* storage is blocked */ }
+    drawLevels();
+  }
+  const lit = result.received.filter((c, i) => c === level.targets[i].colour).length;
+  const best = fewest(), plural = count === 1 ? 'turn' : 'turns';
+  $('status').textContent = !won
+    ? `${count} ${plural}` + (level.targets.length > 1 ? `, ${lit} of ${level.targets.length} targets lit` : '')
+    : hinted ? 'Solved with a hint.'
+    : count <= best ? `Solved in ${count} ${plural}, the fewest possible.`
+    : `Solved in ${count} ${plural}. The fewest possible is ${best}.`;
+  $('status').classList.toggle('won', won);
+  $('board').classList.toggle('won', won);
+  $('next').hidden = !won || number === LEVELS.length;
+  $('hint').disabled = won;
+}
+
+function drawLevels() {
+  $('levels').innerHTML = LEVELS.map((_, i) => {
+    const n = i + 1, done = n in progress;
+    return `<button type="button" data-level="${n}" class="${done ? 'done' : ''}" ${n === number ? 'aria-current="true"' : ''} aria-label="Level ${n}${done ? ', finished' : ''}">${n}</button>`;
+  }).join('');
+}
+
+function turn(i, by) {
+  if (won) return;
+  turns[i] = (turns[i] + by) & 7;
+  angles[i] += by * stepAngle(level.pieces[i]); // kept running, so a piece never spins back the long way
+  count++;
+  draw();
+}
+
+const pieceAt = e => e.target.closest('[data-i]');
+const reversed = () => $('reverse').getAttribute('aria-pressed') === 'true';
+$('board').addEventListener('click', e => {
+  const g = pieceAt(e);
+  if (g) turn(+g.dataset.i, reversed() !== e.shiftKey ? -1 : 1);
+});
+$('board').addEventListener('contextmenu', e => {
+  const g = pieceAt(e);
+  if (!g) return;
+  e.preventDefault();
+  // A long press on a touch screen also lands here, and should do nothing.
+  if (e.pointerType !== 'touch') turn(+g.dataset.i, reversed() ? 1 : -1);
+});
+$('board').addEventListener('keydown', e => {
+  const g = pieceAt(e), by = { Enter: 1, ' ': 1, ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!g || !by) return;
+  e.preventDefault();
+  turn(+g.dataset.i, by);
+});
+$('reverse').addEventListener('click', () => $('reverse').setAttribute('aria-pressed', !reversed()));
+$('restart').addEventListener('click', () => { restart(); draw(); });
+$('hint').addEventListener('click', () => {
+  const i = level.pieces.findIndex((p, i) => turns[i] !== p.solution);
+  if (i < 0 || won) return;
+  const k = (level.pieces[i].solution - turns[i]) & 7;
+  hinted = true;
+  turn(i, k > 4 ? k - 8 : k);
+});
+$('next').addEventListener('click', () => {
+  load(number + 1);
+  $('board').scrollIntoView({ block: 'nearest' });
+  $('board').querySelector('[data-i]').focus({ preventScroll: true });
+});
+$('levels').addEventListener('click', e => {
+  const b = e.target.closest('[data-level]');
+  if (!b) return;
+  load(+b.dataset.level);
+  $('board').scrollIntoView({ block: 'nearest' });
+});
+
+load(LEVELS.findIndex((_, i) => !(i + 1 in progress)) + 1 || 1);
+</script>
+</body>
+</html>

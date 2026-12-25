@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colour mixer</title>
+<meta name="description" content="A puzzle game: place red, green and blue lamps so their beams mix to the right colour at every target.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --on-heading: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --on-heading: #181b22;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 18px; font-weight: 600; color: var(--heading); }
+  h3 { font-size: 15px; font-weight: 600; color: var(--heading); margin-bottom: 8px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) 284px; grid-template-rows: auto 1fr; gap: 14px 24px; }
+  .play { grid-row: 1 / 3; }
+  #intro { margin-top: 4px; color: var(--muted); }
+  #board { display: block; width: 100%; border-radius: 8px; background: #11141c; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-top: 12px; }
+  .status p { font-variant-numeric: tabular-nums; }
+  .status .won { font-weight: 600; color: var(--heading); }
+  button {
+    min-height: 40px; padding: 0 12px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  button:hover { background: var(--surface-2); }
+  button.primary { color: var(--on-heading); background: var(--heading); border-color: var(--heading); font-weight: 600; white-space: nowrap; }
+  button:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .tray { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .tray button { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 10px; text-align: left; line-height: 1.25; }
+  .tray button[aria-pressed=true] { background: var(--surface-2); border-color: var(--heading); box-shadow: inset 0 0 0 1px var(--heading); }
+  .tray i { flex: none; width: 26px; height: 26px; border-radius: 50%; font-style: normal; font-weight: 700; font-size: 14px; line-height: 24px; text-align: center; border: 1px solid var(--field); }
+  .tray small { display: block; font-size: 12px; color: var(--muted); }
+  .key { list-style: none; padding: 0; display: grid; gap: 10px; }
+  .key li { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: start; font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .key svg { width: 40px; height: 40px; border-radius: 5px; background: #11141c; }
+  .key b { font-weight: 600; color: var(--text); }
+  .levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; margin-top: 12px; }
+  .levels button { min-height: 44px; padding: 0; font-variant-numeric: tabular-nums; }
+  .levels .done { background: var(--surface-2); border-color: transparent; }
+  .levels .done::after { content: ' ✓'; }
+  .levels [aria-current] { color: var(--on-heading); background: var(--heading); border-color: var(--heading); }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .socket { cursor: pointer; outline: none; }
+  .socket .pad { fill: #232838; stroke: #6d7890; stroke-width: 1.5; }
+  .socket.empty .pad { stroke-dasharray: 4 3; }
+  .socket:hover .pad { fill: #2d3449; }
+  .socket:focus-visible .pad { stroke: #ffc107; stroke-width: 4; stroke-dasharray: none; }
+  .won .socket { cursor: default; }
+  .note { font-size: 13px; line-height: 1.4; color: var(--muted); margin-top: 12px; }
+  @media (max-width: 720px) {
+    .game { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .play { grid-row: auto; }
+    .about { order: -1; }
+    section { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html">Optics tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html" aria-current="true">Games</a>
+  </nav>
+  <h1>Colour mixer</h1>
+  <p>Place the lamps so their beams mix to the right colour at every target</p>
+</div></header>
+
+<main>
+  <section class="game">
+    <div class="play">
+      <svg id="board" role="group" aria-label="Puzzle board"></svg>
+      <div class="status">
+        <p id="status" role="status"></p>
+        <button id="next" class="primary" type="button" hidden>Next level</button>
+      </div>
+    </div>
+    <div class="about">
+      <h2 id="title"></h2>
+      <p id="intro"></p>
+    </div>
+    <div>
+      <h3 id="trayTitle">Pick a lamp, then tap a socket</h3>
+      <div class="tray" id="tray" role="group" aria-labelledby="trayTitle"></div>
+      <div class="actions">
+        <button id="hint" type="button">Hint</button>
+        <button id="restart" type="button">Restart</button>
+      </div>
+      <h3>On this board</h3>
+      <ul class="key" id="key"></ul>
+      <p class="note" id="proportions">Only the proportions matter. Two red and two green make the same yellow as one of each.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Levels</h2>
+    <div class="levels" id="levels"></div>
+    <p class="hint">Play them in any order. Finished levels are remembered in this browser.</p>
+  </section>
+
+  <section>
+    <h2>Why red and green make yellow</h2>
+    <p class="hint">Adding light is different from mixing paint. Your eye has three kinds of colour sensor, and red and green light together set them off in the same way as yellow light does. Screens work like this too, with a red, a green and a blue dot in every pixel. The mixes here add up as light does, but the colours on screen are adjusted a little, so that blue shows up on the dark board and neighbouring colours are easier to tell apart.</p>
+  </section>
+</main>
+
+<script>
+'use strict';
+// Directions: 0 right, 1 down, 2 left, 3 up. Lamps sit on side 0 top, 1 right, 2 bottom or 3 left and shine inwards.
+// Colours are 0 red, 1 green, 2 blue. A filter's mask is the sum of 1 (red), 2 (green) and 4 (blue) for what it passes.
+const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
+const lampCell = (level, { side, at }) => [[at, -1], [level.size, at], [at, level.size], [-1, at]][side];
+
+// Follows one lamp's beam. Returns the steps [x, y, direction] on leaving each cell, and the targets it crosses.
+function follow(level, lamp, colour) {
+  let [x, y] = lampCell(level, lamp), d = (lamp.side + 1) % 4;
+  const steps = [], crossed = [];
+  for (;;) {
+    steps.push([x, y, d]);
+    x += DX[d]; y += DY[d];
+    if (x < 0 || y < 0 || x >= level.size || y >= level.size) break;
+    const here = list => list.findIndex(item => item.x === x && item.y === y);
+    if (here(level.blocks) >= 0) break;
+    const filter = level.filters[here(level.filters)], mirror = level.mirrors[here(level.mirrors)], target = here(level.targets);
+    if (filter && !(filter.mask >> colour & 1)) break;
+    if (mirror) d = mirror.rising ? 3 - d : d ^ 1;
+    if (target >= 0) crossed.push(target);
+  }
+  return { steps, crossed };
+}
+
+// Only the proportions of red, green and blue set the colour, so 2:2:0 is the same as 1:1:0.
+function simplest(mix) {
+  const divisor = [4, 3, 2].find(k => mix.every(v => v % k === 0));
+  return mix.some(v => v) && divisor ? mix.map(v => v / divisor) : mix;
+}
+const sameColour = (a, b) => simplest(a).join() === simplest(b).join();
+
+// The mix each target gets. `lamps` holds a colour or null for every socket.
+function mixes(level, lamps) {
+  const got = level.targets.map(() => [0, 0, 0]);
+  lamps.forEach((colour, i) => {
+    if (colour != null) for (const t of follow(level, level.sockets[i], colour).crossed) got[t][colour]++;
+  });
+  return got;
+}
+
+const unpack = ([size, sockets, targets, blocks, filters, mirrors]) => ({
+  size,
+  sockets: sockets.map(([side, at, solution]) => ({ side, at, solution })),
+  targets: targets.map(([x, y, ...mix]) => ({ x, y, mix })),
+  blocks: blocks.map(([x, y]) => ({ x, y })),
+  filters: filters.map(([x, y, mask]) => ({ x, y, mask })),
+  mirrors: mirrors.map(([x, y, rising]) => ({ x, y, rising })),
+});
+// Each level is [size, sockets [side, place, answer], targets [x, y, red, green, blue], blocks, filters [x, y, mask], mirrors [x, y, rising]].
+const LEVELS = [
+  [3,[[0,1,1],[3,1,0]],[[1,1,1,1,0]],[],[],[]],
+  [3,[[0,1,null],[1,2,0],[2,1,1],[3,1,2]],[[1,1,0,1,1],[1,2,1,1,0]],[],[],[]],
+  [3,[[0,1,1],[2,0,2],[3,0,null],[3,1,0],[3,2,1]],[[1,1,1,1,0],[0,2,0,1,1],[1,0,0,1,0]],[],[],[]],
+  [4,[[0,1,2],[2,0,1],[2,1,0],[2,2,1],[3,1,null],[3,2,1]],[[1,1,1,0,1],[1,2,1,1,1],[2,1,0,1,0],[0,1,0,1,0]],[],[],[]],
+  [4,[[0,0,1],[1,0,2],[1,3,0],[2,0,2],[2,2,1],[3,2,null]],[[2,3,1,1,0],[0,0,0,1,2],[0,2,0,1,1]],[],[],[]],
+  [4,[[0,0,1],[0,1,2],[0,2,0],[1,0,2],[1,3,null],[3,0,1],[3,1,2]],[[0,0,0,2,1],[1,0,0,1,2],[2,1,1,0,1],[2,3,1,0,0]],[],[],[]],
+  [4,[[0,0,1],[0,1,null],[0,3,2],[1,1,2],[1,2,0],[3,1,0],[3,3,null]],[[1,1,1,0,1],[3,1,1,0,2],[3,2,1,0,1],[0,3,0,1,0]],[[2,3],[1,2]],[],[]],
+  [5,[[0,3,null],[1,1,2],[1,3,1],[2,0,1],[2,2,2],[2,4,1],[3,3,0],[3,4,2]],[[2,3,1,1,1],[4,4,0,1,1],[0,3,1,2,0],[3,1,0,0,1]],[[4,2],[0,1]],[],[]],
+  [4,[[0,1,null],[1,0,0],[1,2,1],[2,0,2],[3,2,1],[3,3,2]],[[0,2,0,2,1],[0,0,1,0,1],[1,3,0,0,1]],[],[[3,2,2]],[]],
+  [5,[[0,3,0],[0,4,0],[1,0,1],[1,1,null],[1,4,2],[2,1,2],[3,0,0],[3,3,1]],[[1,3,0,1,1],[3,0,2,1,0],[0,0,1,1,0],[4,4,1,0,1],[1,1,0,0,1]],[],[[2,1,3],[3,3,6]],[]],
+  [5,[[0,2,1],[1,0,0],[1,2,0],[2,0,0],[2,1,2],[2,3,null],[3,0,0],[3,3,0],[3,4,null]],[[1,0,2,0,1],[2,0,2,1,0],[1,3,1,0,1],[0,4,1,0,0],[3,2,1,0,0]],[[2,3],[2,4]],[[1,2,6],[3,4,6]],[]],
+  [5,[[0,1,0],[0,4,1],[1,0,null],[1,1,1],[2,0,1],[2,4,2],[3,2,2]],[[0,2,0,1,1],[3,2,1,0,1],[4,0,0,1,1],[4,1,0,2,1]],[],[],[[1,1,0],[3,1,0]]],
+  [5,[[0,2,0],[1,1,2],[1,4,1],[2,0,null],[2,1,0],[2,3,2],[2,4,null],[3,2,1],[3,4,0]],[[3,4,1,1,1],[0,4,1,1,0],[4,4,1,1,0],[1,4,2,1,0],[2,4,2,1,0],[0,1,0,1,1]],[],[],[[4,3,1],[3,2,1],[0,2,1]]],
+  [5,[[0,2,0],[0,4,1],[1,1,2],[1,4,null],[2,2,null],[2,3,null],[3,1,2],[3,3,1]],[[3,4,0,0,0],[2,1,1,0,2],[4,1,0,1,2],[2,3,1,1,0]],[[4,2]],[],[]],
+  [5,[[0,0,null],[0,2,0],[1,0,0],[1,1,0],[1,2,2],[1,3,null],[1,4,null],[2,2,1],[3,1,2]],[[0,4,0,0,0],[2,3,1,1,0],[2,2,1,1,1],[2,0,2,1,0],[0,1,1,0,1]],[],[[1,0,1],[4,2,5]],[]],
+  [6,[[0,0,0],[0,1,0],[0,2,1],[0,5,0],[1,0,2],[1,1,null],[1,2,null],[3,0,2],[3,1,0],[3,5,1]],[[0,5,1,1,0],[2,1,1,1,0],[1,5,1,1,0],[5,0,1,0,2],[2,0,0,1,2],[5,5,0,1,0]],[[2,4],[4,1]],[[0,0,5]],[[5,1,0],[5,2,1]]],
+  [6,[[0,1,null],[0,2,1],[0,5,1],[1,0,0],[1,4,2],[1,5,0],[2,0,2],[3,0,null],[3,1,0],[3,4,1]],[[1,4,0,1,1],[2,4,0,2,1],[5,4,0,2,1],[0,0,1,0,1],[0,1,1,0,1],[3,4,1,1,1]],[],[[5,3,6]],[[1,5,0],[4,5,0],[3,1,1],[4,1,0]]],
+  [6,[[0,0,2],[0,1,1],[0,5,2],[1,0,2],[1,3,null],[1,4,null],[2,3,2],[2,4,0],[2,5,null],[3,0,1],[3,2,0]],[[5,4,0,0,0],[0,2,1,0,1],[1,0,0,2,1],[5,0,0,1,2],[4,4,1,0,0],[3,3,0,0,1]],[[1,4],[4,2]],[[0,3,2],[3,1,5]],[[1,1,0],[5,2,0]]],
+  [6,[[0,0,1],[0,2,1],[1,0,0],[1,5,0],[2,0,null],[2,1,1],[2,3,1],[2,4,2],[3,0,1],[3,1,null],[3,3,null],[3,5,0]],[[0,3,0,0,0],[5,0,2,1,0],[0,0,1,2,0],[3,5,1,1,0],[4,5,1,0,1],[1,0,1,2,0],[2,1,0,1,0]],[[2,4],[0,2]],[[2,2,3],[0,4,6]],[[3,3,1],[3,4,0],[5,5,0]]],
+  [6,[[0,0,2],[0,1,null],[0,3,1],[0,4,0],[1,2,0],[1,3,1],[1,5,1],[2,0,2],[2,3,0],[2,4,1],[3,0,null],[3,1,0]],[[1,0,0,0,0],[4,4,1,2,0],[4,3,1,2,0],[0,1,1,0,2],[4,2,2,1,0],[3,1,0,1,0],[3,5,1,0,0]],[[3,4]],[[3,2,1],[0,2,5],[1,1,6]],[[1,5,0],[5,4,0],[3,3,1],[5,5,0]]]
+].map(unpack);
+
+const INTROS = {
+  1: 'Pick a colour, then tap the sockets on the edge of the board. Red and green light together make yellow.',
+  2: 'Each target shows the colour it wants on top and the colour it is getting underneath. Beams carry on through targets.',
+  4: 'All three colours together make white. Where two lamps face each other, either way round will do.',
+  5: 'Two beams of one colour and one of another make the colours in between, such as amber from two red and one green.',
+  7: 'New piece: a block. It stops every beam.',
+  9: 'New piece: a filter. It passes only the colours on its label and absorbs the rest.',
+  12: 'New piece: a fixed mirror. It turns a beam through 90° and works from both sides.',
+  14: 'A target marked “Dark” must get no light at all. You may not need every socket.',
+  16: 'Everything together.',
+};
+const NAMES = ['red', 'green', 'blue'], LETTERS = 'RGB';
+// Code and name for every mix a target can ask for.
+const MIXES = {
+  '1,0,0': ['R', 'Red'], '0,1,0': ['G', 'Green'], '0,0,1': ['B', 'Blue'],
+  '1,1,0': ['Y', 'Yellow'], '0,1,1': ['C', 'Cyan'], '1,0,1': ['M', 'Magenta'], '1,1,1': ['W', 'White'],
+  '2,1,0': ['A', 'Amber'], '1,2,0': ['L', 'Lime'], '0,2,1': ['T', 'Turquoise'], '0,1,2': ['S', 'Sky blue'],
+  '1,0,2': ['V', 'Violet'], '2,0,1': ['P', 'Pink'],
+  '2,1,1': ['PR', 'Pale red'], '1,2,1': ['PG', 'Pale green'], '1,1,2': ['PB', 'Pale blue'],
+  '0,0,0': ['Dark', 'Dark'],
+};
+const CELL = 60, EDGE = 50, DARK = '#05070b';
+const $ = id => document.getElementById(id);
+
+// Scales the mix to full brightness and turns it into a screen colour. True sRGB would show half as much light as 0.74;
+// the 1/1.5 power gives 0.63, so that neighbours such as pink and magenta are easier to tell apart.
+function rgb(mix) {
+  const most = Math.max(...mix);
+  if (!most) return [5, 7, 11];
+  return mix.map(v => Math.round(64 + 191 * (v / most) ** (1 / 1.5)));
+}
+const css = mix => `rgb(${rgb(mix)})`;
+const ink = mix => { const [r, g, b] = rgb(mix); return .299 * r + .587 * g + .114 * b > 125 ? '#11141c' : '#fff'; };
+const only = colour => [0, 1, 2].map(c => +(c === colour));
+const letters = mix => mix.map((v, c) => LETTERS[c].repeat(v)).join('');
+const passed = mask => NAMES.filter((_, c) => mask >> c & 1);
+
+let number = 1, level, lamps, chosen = 0, hinted, changed, won, message;
+let progress = {};
+try { progress = JSON.parse(localStorage.getItem('colour-mixer')) || {}; } catch { /* storage is blocked, so play without it */ }
+
+// Middle of a cell, counting the strip of sockets round the edge.
+const along = i => i < 0 ? -EDGE / 2 : i >= level.size ? level.size * CELL + EDGE / 2 : (i + .5) * CELL;
+const place = (x, y) => `translate(${along(x)} ${along(y)})`;
+const text = (s, x, y, size, fill) => `<text x="${x}" y="${y}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${fill}">${s}</text>`;
+const left = colour => level.sockets.filter(s => s.solution === colour).length - lamps.filter(c => c === colour).length;
+
+// `wanted` is on the top half of a target and `got` on the bottom.
+function targetShape(wanted, got, matched) {
+  const code = MIXES[wanted][0], sum = letters(got);
+  return `<rect x="-25" y="-25" width="50" height="50" rx="7" fill="${DARK}"/>` +
+    `<path d="M-25 0V-18a7 7 0 0 1 7-7H18a7 7 0 0 1 7 7V0Z" fill="${css(wanted)}"/><path d="M-25 0V18a7 7 0 0 0 7 7H18a7 7 0 0 0 7-7V0Z" fill="${css(got)}"/>` +
+    text(code, 0, -7, code.length > 2 ? 14 : 16, ink(wanted)) + text(sum || '–', 0, 17, sum.length > 4 ? 11 : 13, ink(got)) +
+    `<path d="M-25 0H25" stroke="${DARK}" stroke-width="2"/><rect x="-25" y="-25" width="50" height="50" rx="7" fill="none" stroke="${matched ? '#fff' : '#6d7890'}" stroke-width="${matched ? 4 : 1.5}"/>` +
+    (matched ? '<circle cx="23" cy="-23" r="9" fill="#fff"/><path d="M18.5 -23l3 3.5 6-7" fill="none" stroke="#11141c" stroke-width="2.5"/>' : '');
+}
+const blockShape = '<rect x="-25" y="-25" width="50" height="50" rx="4" fill="#4a5268"/><path d="M-17 -17L17 17M17 -17L-17 17" stroke="#363d50" stroke-width="3"/>';
+const mirrorShape = rising => `<g transform="rotate(${rising ? -45 : 45})"><rect x="-30" y="-3.5" width="60" height="7" rx="2" fill="#c9d2e3"/><path d="M-30 0H30" stroke="#6d7890" stroke-width="1.5"/></g>`;
+function filterShape(mask) {
+  const mix = [0, 1, 2].map(c => mask >> c & 1), sum = letters(mix);
+  return `<circle r="21" fill="#11141c"/><circle r="21" fill="${css(mix)}" fill-opacity=".3" stroke="${css(mix)}" stroke-width="3"/>` + text(sum, 0, 5, 15, '#fff');
+}
+function socketShape({ side }, colour) {
+  const lamp = colour == null ? '<path d="M-6 0H6M0 -6V6" stroke="#a0a8ba" stroke-width="2"/>'
+    : `<g transform="rotate(${side * 90 + 90})"><path d="M12 -11L22 -15V15L12 11Z" fill="${css(only(colour))}"/></g><circle r="14" fill="${css(only(colour))}"/>` + text(LETTERS[colour], 0, 5.5, 16, ink(only(colour)));
+  return `<rect class="pad" x="-21" y="-21" width="42" height="42" rx="7"/>` + lamp;
+}
+
+function restart() {
+  lamps = level.sockets.map(() => null);
+  hinted = changed = won = false;
+  message = '';
+}
+
+function load(n) {
+  number = n;
+  level = LEVELS[n - 1];
+  restart();
+  chosen = [0, 1, 2].find(c => left(c));
+  const side = level.size * CELL;
+  let grid = '';
+  for (let i = 1; i < level.size; i++) grid += `M${i * CELL} 0V${side}M0 ${i * CELL}H${side}`;
+  const board = $('board');
+  board.setAttribute('viewBox', `${-EDGE} ${-EDGE} ${side + 2 * EDGE} ${side + 2 * EDGE}`);
+  const at = (x, y, label, inside) => `<g transform="${place(x, y)}" role="img" aria-label="${label}, row ${y + 1}, column ${x + 1}">${inside}</g>`;
+  board.innerHTML = `<rect width="${side}" height="${side}" rx="6" fill="#171b26"/><path d="${grid}" stroke="#2a3042" stroke-width="1.5"/>` +
+    '<g id="beams" fill="none" stroke-linecap="round" pointer-events="none"></g>' +
+    level.blocks.map(b => at(b.x, b.y, 'Block', blockShape)).join('') +
+    level.filters.map(f => at(f.x, f.y, `Filter passing ${passed(f.mask).join(' and ')}`, filterShape(f.mask))).join('') +
+    level.mirrors.map(m => at(m.x, m.y, `Mirror, ${m.rising ? 'bottom left to top right' : 'top left to bottom right'}`, mirrorShape(m.rising))).join('') +
+    level.targets.map((t, i) => `<g id="target${i}" transform="${place(t.x, t.y)}" role="img"></g>`).join('') +
+    level.sockets.map((s, i) => `<g class="socket" data-i="${i}" tabindex="0" role="button" transform="${place(...lampCell(level, s))}"></g>`).join('');
+
+  $('title').textContent = `Level ${n}`;
+  $('intro').textContent = INTROS[n] || '';
+  $('intro').hidden = !INTROS[n];
+  const item = (shape, name, about) => `<li><svg viewBox="-32 -32 64 64" aria-hidden="true">${shape}</svg><span><b>${name}</b><br>${about}</span></li>`;
+  const recipe = mix => mix.map((v, c) => v && `${v} ${NAMES[c]}`).filter(Boolean).join(' + ') || 'No light at all';
+  const order = Object.keys(MIXES), wanted = [...new Set(level.targets.map(t => t.mix.join()))].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  $('key').innerHTML = wanted.map(k => {
+    const mix = k.split(',').map(Number);
+    return item(`<rect x="-25" y="-25" width="50" height="50" rx="7" fill="${css(mix)}"/>` + text(MIXES[k][0], 0, 7, k === '0,0,0' ? 18 : 22, ink(mix)), MIXES[k][1], recipe(mix));
+  }).join('') +
+    (level.blocks.length ? item(blockShape, 'Block', 'Stops the light.') : '') +
+    [...new Set(level.filters.map(f => f.mask))].map(m => item(filterShape(m), 'Filter', `Passes ${passed(m).join(' and ')} only.`)).join('') +
+    (level.mirrors.length ? item(mirrorShape(1), 'Mirror', 'Fixed. Turns a beam through 90°.') : '');
+  $('proportions').hidden = n < 5;
+  draw();
+  drawLevels();
+}
+
+function draw() {
+  // The light on each stretch between two cells, whichever way it is going.
+  const stretches = new Map();
+  lamps.forEach((colour, i) => {
+    if (colour == null) return;
+    for (const [x, y, d] of follow(level, level.sockets[i], colour).steps) {
+      const key = d < 2 ? [x, y, d] : [x + DX[d], y + DY[d], d - 2];
+      const light = stretches.get(key.join()) || [0, 0, 0];
+      light[colour]++;
+      stretches.set(key.join(), light);
+    }
+  });
+  const isSocket = (x, y) => level.sockets.some(s => lampCell(level, s).join() === x + ',' + y);
+  const inside = v => Math.max(0, Math.min(level.size * CELL, v));
+  $('beams').innerHTML = [...stretches].map(([key, light]) => {
+    const [x, y, d] = key.split(',').map(Number);
+    const ends = [[x, y], [x + DX[d], y + DY[d]]].map(([a, b]) => isSocket(a, b) ? [along(a), along(b)] : [inside(along(a)), inside(along(b))]);
+    const path = `M${ends[0].join(' ')}L${ends[1].join(' ')}`;
+    return `<path d="${path}" stroke="${css(light)}" stroke-width="15" stroke-linecap="butt" opacity=".2"/><path d="${path}" stroke="${css(light)}" stroke-width="5"/>`;
+  }).join('');
+
+  const got = mixes(level, lamps), matched = level.targets.map((t, i) => sameColour(got[i], t.mix));
+  level.targets.forEach((t, i) => {
+    $('target' + i).innerHTML = targetShape(t.mix, got[i], matched[i]);
+    const getting = got[i].map((v, c) => v && `${v} ${NAMES[c]}`).filter(Boolean).join(', ') || 'no light';
+    $('target' + i).setAttribute('aria-label', `Target, row ${t.y + 1}, column ${t.x + 1}, wants ${MIXES[t.mix][1].toLowerCase()}, gets ${getting}${matched[i] ? ', matched' : ''}`);
+  });
+  level.sockets.forEach((s, i) => {
+    const g = $('board').querySelector(`[data-i="${i}"]`), where = ['top', 'right', 'bottom', 'left'][s.side];
+    g.innerHTML = socketShape(s, lamps[i]);
+    g.classList.toggle('empty', lamps[i] == null);
+    g.setAttribute('aria-label', `Socket, ${where} edge, ${s.side % 2 ? 'row' : 'column'} ${s.at + 1}, ${lamps[i] == null ? 'empty' : NAMES[lamps[i]] + ' lamp'}`);
+  });
+
+  if (matched.every(Boolean) && !won) {
+    won = true;
+    message = '';
+    progress[number] = 1;
+    try { localStorage.setItem('colour-mixer', JSON.stringify(progress)); } catch { /* storage is blocked */ }
+    drawLevels();
+  }
+  const count = matched.filter(Boolean).length;
+  $('status').textContent = message || (!won ? `${count} of ${matched.length} target${matched.length > 1 ? 's' : ''} matched`
+    : hinted ? 'Solved with a hint.' : changed ? 'Solved. Every target matches.' : 'Solved without moving a single lamp.');
+  $('status').classList.toggle('won', won);
+  $('board').classList.toggle('won', won);
+  $('next').hidden = !won || number === LEVELS.length;
+  $('hint').disabled = won;
+  drawTray();
+}
+
+function drawTray() {
+  const focused = document.activeElement?.dataset?.lamp;
+  $('tray').innerHTML = NAMES.map((name, c) => `<button type="button" data-lamp="${c}" aria-pressed="${chosen === c}"><i aria-hidden="true" style="background:${css(only(c))};color:${ink(only(c))}">${LETTERS[c]}</i><span>${name[0].toUpperCase() + name.slice(1)}<small>${left(c)} left</small></span></button>`).join('') +
+    `<button type="button" data-lamp="-1" aria-pressed="${chosen === -1}"><i aria-hidden="true">×</i><span>Take out</span></button>`;
+  if (focused) $('tray').querySelector(`[data-lamp="${focused}"]`).focus();
+}
+
+function drawLevels() {
+  $('levels').innerHTML = LEVELS.map((_, i) => {
+    const n = i + 1, done = n in progress;
+    return `<button type="button" data-level="${n}" class="${done ? 'done' : ''}" ${n === number ? 'aria-current="true"' : ''} aria-label="Level ${n}${done ? ', finished' : ''}">${n}</button>`;
+  }).join('');
+}
+
+// Puts a lamp in a socket. The same colour again, or -1, takes it out.
+function fit(i, colour) {
+  if (won) return;
+  message = '';
+  const old = lamps[i];
+  if (colour === old || colour < 0) lamps[i] = null;
+  else if (!left(colour)) message = `No ${NAMES[colour]} lamps left. Take one out to use it here.`;
+  else lamps[i] = colour;
+  if (old != null && lamps[i] !== old) changed = true;
+  draw();
+}
+
+const socketAt = e => e.target.closest('[data-i]');
+$('board').addEventListener('click', e => { const g = socketAt(e); if (g) fit(+g.dataset.i, chosen); });
+$('board').addEventListener('contextmenu', e => {
+  const g = socketAt(e);
+  if (!g) return;
+  e.preventDefault();
+  // A long press on a touch screen also lands here, and should do nothing.
+  if (e.pointerType !== 'touch') fit(+g.dataset.i, -1);
+});
+$('board').addEventListener('keydown', e => {
+  const g = socketAt(e);
+  if (!g || e.ctrlKey || e.metaKey || e.altKey) return;
+  const colour = { Enter: chosen, ' ': chosen, r: 0, g: 1, b: 2, Delete: -1, Backspace: -1 }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (colour == null) return;
+  e.preventDefault();
+  fit(+g.dataset.i, colour);
+});
+$('tray').addEventListener('click', e => {
+  const b = e.target.closest('[data-lamp]');
+  if (!b) return;
+  chosen = +b.dataset.lamp;
+  drawTray();
+});
+$('restart').addEventListener('click', () => { restart(); draw(); });
+$('hint').addEventListener('click', () => {
+  const answers = level.sockets.map(s => s.solution);
+  const i = answers.findIndex((c, i) => c != null && lamps[i] !== c);
+  if (i < 0 || won) return;
+  // If that colour has run out, move one that is in the wrong place.
+  if (!left(answers[i])) lamps[lamps.findIndex((c, j) => c === answers[i] && answers[j] !== c)] = null;
+  lamps[i] = answers[i];
+  hinted = true;
+  message = '';
+  draw();
+});
+$('next').addEventListener('click', () => {
+  load(number + 1);
+  $('board').scrollIntoView({ block: 'nearest' });
+  $('board').querySelector('[data-i]').focus({ preventScroll: true });
+});
+$('levels').addEventListener('click', e => {
+  const b = e.target.closest('[data-level]');
+  if (!b) return;
+  load(+b.dataset.level);
+  $('board').scrollIntoView({ block: 'nearest' });
+});
+
+load(LEVELS.findIndex((_, i) => !(i + 1 in progress)) + 1 || 1);
+</script>
+</body>
+</html>

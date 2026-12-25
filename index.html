@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Optics tools</title>
-<meta name="description" content="Free optics tools for lenses, prisms, glass, tolerances and drawings, with visualisers and games.">
+<title>Nathan's site</title>
+<meta name="description" content="Nathan's site: optics, everyday tools and mathematics.">
 <style>
   :root {
     color-scheme: light dark;
@@ -22,65 +22,26 @@
   body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
   header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
   header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
-  header div { padding-top: 10px; }
-  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; }
   header p { color: #d0cce8; }
-  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
-  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
-  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
-  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
-  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .tools { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
-  .tools + h2 { margin-top: 28px; }
   .tools a { display: block; height: 100%; padding: 16px 20px; color: inherit; text-decoration: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   .tools a:hover { border-color: var(--field); background: var(--surface-2); }
   .tools a:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
-  h2 { font-size: 19px; font-weight: 600; color: var(--heading); margin-bottom: 10px; }
-  h3 { font-size: 17px; font-weight: 600; color: var(--heading); }
+  h2 { font-size: 17px; font-weight: 600; color: var(--heading); }
   .tools p { color: var(--muted); }
 </style>
 </head>
 <body>
 <header><div>
-  <nav class="menu" aria-label="Site">
-    <a href="index.html" aria-current="page">Tools</a>
-    <a href="visualisers.html">Visualisers</a>
-    <a href="games.html">Games</a>
-  </nav>
-  <h1>Optics tools</h1>
-  <p>Free to use in your browser, with nothing to install</p>
+  <h1>Nathan's site</h1>
 </div></header>
 
 <main>
-  <h2>Design and drawing</h2>
   <ul class="tools">
-    <li><a href="ray-diagram.html"><h3>Ray diagram</h3><p>Place light sources, lenses, prisms and mirrors, then see how the rays travel through them.</p></a></li>
-    <li><a href="achromat-designer.html"><h3>Achromat designer</h3><p>Pick two glasses and a focal length to get starting radii for a cemented doublet.</p></a></li>
-    <li><a href="lens-drawing.html"><h3>Lens drawing</h3><p>Make an ISO 10110 drawing of a lens, doublet, window or prism, or look up a Knight Optical part, with Zemax and 3D model files.</p></a></li>
-    <li><a href="tolerance-explainer.html"><h3>Tolerance explainer</h3><p>Type an ISO 10110 or MIL scratch-dig callout and read what it means in plain English.</p></a></li>
-  </ul>
-  <h2>Calculators</h2>
-  <ul class="tools">
-    <li><a href="lens-calculator.html"><h3>Lens calculator</h3><p>Work out the focal length, edge thickness and mass of one lens, or several lenses with air gaps.</p></a></li>
-    <li><a href="prism-calculator.html"><h3>Prism and wedge calculator</h3><p>Work out deviation, minimum deviation and dispersion for a prism, or beam deviation for a wedge.</p></a></li>
-    <li><a href="gaussian-beam.html"><h3>Gaussian beam calculator</h3><p>Work out focused spot size, divergence and depth of focus for a laser and lens.</p></a></li>
-    <li><a href="field-of-view.html"><h3>Field of view calculator</h3><p>Work out coverage and pixel resolution from a sensor, focal length and distance.</p></a></li>
-    <li><a href="pressure-window.html"><h3>Pressure window</h3><p>Work out how thick a circular or rectangular window needs to be for its opening, material and pressure.</p></a></li>
-  </ul>
-  <h2>Measuring and converting</h2>
-  <ul class="tools">
-    <li><a href="unit-converter.html"><h3>Unit converter</h3><p>Convert form error between fringes, waves, nanometres and microns, and a radius into sag or dioptres.</p></a></li>
-    <li><a href="radius-helper.html"><h3>Radius helper</h3><p>Turn a spherometer or test plate reading into a radius, and check it against the drawing.</p></a></li>
-  </ul>
-  <h2>Glass and materials</h2>
-  <ul class="tools">
-    <li><a href="glass-equivalents.html"><h3>Glass equivalents</h3><p>Search for an optical glass and find the matching types from other manufacturers.</p></a></li>
-    <li><a href="transmission-plotter.html"><h3>Transmission plotter</h3><p>Choose a material, thickness and coating to see how much light gets through from UV to infrared.</p></a></li>
-  </ul>
-  <h2>Learn and play</h2>
-  <ul class="tools">
-    <li><a href="visualisers.html"><h3>Visualisers</h3><p>Change the optics and watch what the light does.</p></a></li>
-    <li><a href="games.html"><h3>Games</h3><p>Short puzzles about beams, lenses and fringes.</p></a></li>
+    <li><a href="optics/index.html"><h2>Optics</h2><p>Tools, visualisers and games for lenses, prisms, glass and light.</p></a></li>
+    <li><a href="tools/index.html"><h2>Tools</h2><p>Handy things for everyday jobs.</p></a></li>
+    <li><a href="mathematics/index.html"><h2>Mathematics</h2><p>Calculators for geometry.</p></a></li>
   </ul>
 </main>
 </body>

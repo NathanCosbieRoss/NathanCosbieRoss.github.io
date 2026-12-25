@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found</title>
+<script>
+// The optics pages used to sit at the top level. Send their old addresses to the same page under /optics/.
+const MOVED = [
+  'achromat-designer', 'ar-coatings', 'colour-mixer', 'daily-light-puzzle', 'depth-of-focus',
+  'diffraction-limit', 'field-of-view', 'filter-tilt', 'fringe-reader', 'games', 'gaussian-beam',
+  'glass-equivalents', 'hit-the-focus', 'invisible-glass', 'laser-defence', 'laser-maze', 'lens-calculator',
+  'lens-comparison', 'lens-drawing', 'lighthouse', 'mirror-golf', 'periscope-builder', 'pinball-optics',
+  'polariser-locks', 'polarisers', 'pressure-window', 'prism-calculator', 'radius-helper', 'rainbow-sorter',
+  'ray-diagram', 'spot-the-defect', 'surface-flatness', 'tolerance-explainer', 'total-internal-reflection',
+  'transmission-plotter', 'unit-converter', 'visualisers', 'waveplates',
+];
+const name = location.pathname.replace(/^\//, '').replace(/\.html$/, '');
+if (MOVED.includes(name)) location.replace('/optics/' + name + '.html' + location.search + location.hash);
+</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  h1 { font-size: 24px; font-weight: 600; }
+  header p { color: #d0cce8; }
+  main a { color: var(--heading); }
+</style>
+</head>
+<body>
+<header><div>
+  <h1>Page not found</h1>
+  <p>There is nothing at this address</p>
+</div></header>
+
+<main>
+  <p><a href="/">Go to the home page</a> or <a href="/optics/">see the optics tools</a>.</p>
+</main>
+</body>
+</html>
