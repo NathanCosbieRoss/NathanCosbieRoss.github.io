@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dichroic angle shift calculator</title>
+<meta name="description" content="Work out how the cut-on, cut-off and centre wavelength of a dichroic coating shift with angle of incidence.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  .hint.warn { color: var(--text); }
+  .roomy { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .shift { font-size: 13px; font-weight: 400; color: var(--text); }
+  .hint a { color: var(--heading); }
+  footer { display: grid; gap: 8px; }
+  svg { display: block; width: 100%; height: 300px; touch-action: pan-y; cursor: crosshair; }
+  svg * { pointer-events: none; }
+  svg text { font-size: 13px; fill: var(--text); }
+  svg .soft { fill: var(--muted); font-size: 12px; }
+  .rule { stroke: var(--border); }
+  .band { fill: var(--heading); fill-opacity: .12; }
+  .curve { fill: none; stroke: var(--heading); stroke-width: 2; }
+  .mid { stroke-dasharray: 6 4; }
+  .mark { stroke: var(--text); stroke-width: 1.25; }
+  .cross { stroke: var(--muted); }
+  .dot { fill: var(--heading); stroke: var(--surface); stroke-width: 2; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--heading); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 14px 4px 0; text-align: right; border-bottom: 1px solid var(--border); }
+  thead th { font-size: 13px; font-weight: 400; color: var(--muted); }
+  tbody th { font-weight: 600; }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Optics tools</a>
+    <a href="visualisers.html">Visualisers</a>
+    <a href="games.html">Games</a>
+  </nav>
+  <h1>Dichroic angle shift calculator</h1>
+  <p>Where the cut-on, cut-off and centre wavelength of a dichroic coating move to at another angle of incidence</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>Coating</h2>
+      <div class="grid roomy">
+        <label>Type<select id="type"></select></label>
+        <label>Or a Knight Optical stock filter<select id="stock"><option value="">None</option></select></label>
+        <label>Work out the shift from<select id="basis"><option value="index">Effective index</option><option value="measured">Wavelengths at two angles</option></select></label>
+      </div>
+      <p class="hint" id="stock-note" hidden></p>
+    </section>
+    <section>
+      <h2>Angles of incidence</h2>
+      <div class="grid">
+        <label>Known angle (°)<input id="known" type="number" step="any" min="0" max="75" value="0"></label>
+        <label data-basis="measured">Second known angle (°)<input id="second" type="number" step="any" min="0" max="75" value="45"></label>
+        <label>New angle (°)<input id="angle" type="number" step="any" min="0" max="75" value="45"></label>
+      </div>
+      <p class="hint">0° is light meeting the coating straight on. Use the angle the wavelengths are specified at as the known angle, often 0° or 45°.</p>
+    </section>
+    <section>
+      <h2>Known wavelengths</h2>
+      <div id="lines"></div>
+      <p class="hint" id="basis-note"></p>
+    </section>
+  </form>
+
+  <section>
+    <h2 id="result-title">At the new angle</h2>
+    <p id="message" class="message" role="status" hidden></p>
+    <dl class="results" id="results"></dl>
+    <p class="hint warn" id="estimate" hidden></p>
+  </section>
+
+  <section id="chart-box">
+    <h2>Wavelength (nm) against angle</h2>
+    <svg id="chart" role="img"></svg>
+    <p class="hint" id="reading"></p>
+    <details>
+      <summary>Table for every 5°</summary>
+      <div class="scroll"><table id="table"></table></div>
+    </details>
+  </section>
+
+  <footer>
+    <p>Uses the usual tilt formula, λ = λ₀ √(1 − (sin θ / n)²), where λ₀ is the wavelength straight on, θ is the angle in air and n is the effective index of the coating. The effective index sits between the indices of the layers and is different for each edge. The starting values here are typical of Knight Optical’s stock dichroics, whose edges mostly imply about 2.1 to 2.7 for a cut-on and 1.5 to 2.0 for a cut-off. Two known angles give a better answer than a typical index.</p>
+    <p>Wavelengths are for unpolarised, parallel light, at half the peak transmission. S and P polarisation split apart as the angle grows, and a converging or diverging beam blurs the edge. If the two edges of a bandpass have different indices they close in on each other, so past 45° (or the largest known angle, if greater) they are taken to slide together with the middle of the band.</p>
+    <p>Stock filter wavelengths at 0° and 45° are from the <a href="https://www.knightoptical.com/stock/optical-filters/dichroic-filters">published datasheets</a>, read in December 2026. Other angles are calculated, not measured. To see the colours change, open the <a href="filter-tilt.html">dichroic filter tilt visualiser</a>.</p>
+  </footer>
+</main>
+
+<script>
+// ---------- Tilt formula ----------
+const MAX = 75, PIVOT = 45;
+const sin2 = degrees => Math.sin(degrees * Math.PI / 180) ** 2;
+const factor = (index, degrees) => Math.sqrt(1 - sin2(degrees) / index ** 2);
+// The effective index that takes one wavelength to the other between two angles.
+function indexFrom(nm1, angle1, nm2, angle2) {
+  const ratio = (nm2 / nm1) ** 2;
+  return Math.sqrt((sin2(angle2) - ratio * sin2(angle1)) / (1 - ratio));
+}
+// edges: [{ flat: straight-on wavelength, index }]. Returns their wavelengths at an angle.
+// With together set, two edges stop closing in at the pivot angle and slide with the middle of the band.
+function edgesAt(edges, degrees, together, pivot = PIVOT) {
+  const plain = angle => edges.map(e => e.flat * factor(e.index, angle));
+  if (!together || degrees <= pivot) return plain(degrees);
+  const middle = ([a, b]) => (a + b) / 2;
+  const start = middle(edges.map(e => e.flat)), at = plain(pivot), drop = 1 - (middle(at) / start) ** 2;
+  const slide = Math.sqrt(1 - drop * sin2(degrees) / sin2(pivot)) / Math.sqrt(1 - drop);
+  return at.map(nm => nm * slide);
+}
+
+// ---------- Coatings ----------
+// Each line is [name, example wavelength at 0°, typical index, example wavelength at 45°].
+const ON = 'Cut-on', OFF = 'Cut-off', CENTRE = 'Centre (CWL)';
+const TYPES = {
+  longpass: { name: 'Longpass (cut-on)', lines: [[ON, 600, 2.3, 570]] },
+  shortpass: { name: 'Shortpass (cut-off)', lines: [[OFF, 550, 1.7, 500]] },
+  cwl: { name: 'Bandpass (CWL and width)', lines: [[CENTRE, 550, 2, 514]], width: true },
+  bandpass: { name: 'Bandpass (two edges)', lines: [[ON, 500, 2.4, 478], [OFF, 560, 1.8, 515]] },
+  notch: { name: 'Band blocking (two edges)', lines: [[OFF, 470, 1.7, 427], [ON, 612, 2.2, 580]] },
+};
+// Knight Optical stock filters: half-peak wavelengths [straight on, at 45°] from the datasheets.
+// This is the same list as in filter-tilt.html, so change both together.
+const STOCK = [
+  { kind: 'Longpass', code: 'FDL', filters: {
+    420: [[420, 405]],
+    480: [[480, 462]],
+    490: [[490, 471]],
+    500: [[500, 480]],
+    510: [[510, 488]],
+    521: [[521, 499]],
+    530: [[530, 505]],
+    540: [[540, 512]],
+    550: [[550, 523]],
+    565: [[565, 539]],
+    581: [[581, 549]],
+    590: [[590, 562]],
+    600: [[600, 568]],
+    615: [[615, 583]],
+    625: [[625, 589]],
+    635: [[635, 602]],
+    645: [[645, 613]],
+    655: [[655, 620]],
+    740: [[740, 700]],
+  } },
+  { kind: 'Shortpass', code: 'FDS', filters: {
+    414: [[414, 365], [745, 702]],
+    450: [[450, 408], [846, 790]],
+    460: [[460, 425], [862, 816]],
+    470: [[470, 426], [826, 776]],
+    480: [[480, 436], [866, 844]],
+    490: [[490, 444], [932, 874]],
+    500: [[500, 453], [710, 670]],
+    510: [[510, 462], [737, 695]],
+    520: [[520, 472], [746, 705]],
+    530: [[530, 480], [750, 710]],
+    541: [[541, 488], [774, 732]],
+    550: [[550, 495], [788, 751]],
+    560: [[560, 505], [796, 754]],
+    570: [[570, 513], [822, 775]],
+    581: [[581, 524], [837, 794]],
+    590: [[590, 530], [845, 796]],
+    730: [[730, 652]],
+  } },
+  { kind: 'Bandblocking', code: 'FDN', filters: {
+    521: [[470, 438], [572, 547]],
+    530: [[447, 401], [611, 578]],
+    531: [[460, 417], [600, 565]],
+    535: [[435, 400], [635, 598]],
+    536: [[459, 418], [612, 580]],
+    537: [[490, 440], [585, 540]],
+    538: [[449, 412], [628, 573]],
+    539: [[462, 425], [615, 585]],
+    540: [[450, 410], [630, 602]],
+    542: [[472, 430], [612, 577]],
+    543: [[461, 421], [625, 590]],
+    550: [[470, 439], [630, 602]],
+    552: [[459, 418], [645, 610]],
+    554: [[470, 427], [639, 609]],
+    575: [[460, 425], [690, 653]],
+  } },
+  { kind: 'Bandpass', code: 'FDC', filters: {
+    495: [[465, 447], [525, 475]],
+    500: [[480, 460], [520, 478]],
+    505: [[485, 468], [525, 488]],
+    510: [[467, 447], [554, 507]],
+    515: [[500, 475], [530, 490]],
+    520: [[504, 483], [536, 495]],
+    527: [[510, 488], [545, 507]],
+    538: [[512, 490], [565, 518]],
+    640: [[600, 565], [680, 618]],
+  } },
+].flatMap(({ kind, code, filters }) => Object.entries(filters).map(([number, edges]) => {
+  const range = number + code;
+  return { kind, range, edges, sheet: `https://www.knightoptical.com/wp-content/uploads/2020/02/${range}-Dichroic-${kind}-Filter.pdf` };
+}));
+const KINDS = { Longpass: 'longpass', Shortpass: 'shortpass', Bandblocking: 'notch', Bandpass: 'bandpass' };
+
+// ---------- Page ----------
+const $ = id => document.getElementById(id);
+const value = id => $(id).valueAsNumber;
+const nmText = nm => nm.toFixed(1);
+const signed = (v, places) => (Math.abs(v) < 0.5 * 10 ** -places ? 0 : v).toFixed(places).replace(/^(?=[1-9]|0.*[1-9])/, '+').replace('-', '−');
+
+function buildLines(values) {
+  const type = TYPES[$('type').value];
+  $('lines').innerHTML = type.lines.map(([name, flat, index, tilted], i) => {
+    const [first, second] = values ? values[i] : [flat, tilted];
+    return `<div class="grid">
+      <label>${name} at <span class="known"></span> (nm)<input id="first${i}" type="number" step="any" min="0" value="${first}"></label>
+      <label data-basis="index">${name} effective index<input id="index${i}" type="number" step="any" min="1" value="${index}"></label>
+      <label data-basis="measured">${name} at <span class="second"></span> (nm)<input id="second${i}" type="number" step="any" min="0" value="${second}"></label>
+      ${type.width ? `<label>Width (FWHM) at <span class="known"></span> (nm)<input id="width" type="number" step="any" min="0" value="40" placeholder="Optional"></label>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// Reads the form. Returns { problem } or { edges, ... } ready to work out any angle.
+function read() {
+  const type = TYPES[$('type').value], measured = $('basis').value === 'measured';
+  const known = value('known'), second = value('second'), angle = value('angle');
+  const fine = a => a >= 0 && a <= MAX;
+  if (!fine(known) || !fine(angle) || measured && !fine(second)) return { problem: `Enter angles from 0° to ${MAX}°.` };
+  if (measured && known === second) return { problem: 'The two known angles have to be different.' };
+  const lines = [];
+  for (const [i, [name]] of type.lines.entries()) {
+    const nm = value(`first${i}`);
+    if (!(nm > 0)) return { problem: `Enter the ${name.toLowerCase().replace('(cwl)', 'wavelength')} at ${known}°.` };
+    let index = value(`index${i}`);
+    if (measured) {
+      const other = value(`second${i}`);
+      if (!(other > 0)) return { problem: `Enter the ${name.toLowerCase().replace('(cwl)', 'wavelength')} at ${second}°.` };
+      if ((other - nm) * (second - known) >= 0) return { problem: `${name}: the wavelength at the larger angle has to be the shorter one.` };
+      index = indexFrom(nm, known, other, second);
+      if (!(index > 1)) return { problem: `${name}: that shift is too big to come from the change of angle alone. Check the wavelengths and angles.` };
+    }
+    if (!(index > 1)) return { problem: `${name}: enter an effective index above 1.` };
+    lines.push({ name, nm, index, flat: nm / factor(index, known) });
+  }
+  const pivot = Math.max(PIVOT, known, measured ? second : 0);
+  const width = type.width ? value('width') : NaN;
+  if (type.width && $('width').value !== '' && !(width > 0 && width < 2 * lines[0].nm)) return { problem: 'Enter a width above 0 and less than twice the CWL, or leave it empty.' };
+  const together = $('type').value === 'bandpass';
+  // Named wavelengths at an angle, shortest first, with the width of the band if there is one.
+  const at = degrees => {
+    const nm = edgesAt(lines, degrees, together, pivot);
+    if (nm.length === 2) return { rows: [[lines[0].name, nm[0]], [together ? CENTRE : 'Centre', (nm[0] + nm[1]) / 2], [lines[1].name, nm[1]]], width: nm[1] - nm[0] };
+    if (!(width > 0)) return { rows: [[lines[0].name, nm[0]]] };
+    const half = width / 2 * nm[0] / lines[0].nm;
+    return { rows: [[ON, nm[0] - half], [CENTRE, nm[0]], [OFF, nm[0] + half]], width: 2 * half };
+  };
+  if (lines.length === 2) {
+    if (lines[0].nm >= lines[1].nm) return { problem: `The ${lines[0].name.toLowerCase()} has to be a shorter wavelength than the ${lines[1].name.toLowerCase()}.` };
+    for (let a = 0; a <= MAX; a++) if (at(a).width <= 0) return { problem: 'With these values the two edges meet as the angle changes. For a narrow band, use the same index for both edges, or start from the CWL and width.' };
+  }
+  return { lines, at, known, angle, measured, second, pivot, together };
+}
+
+let view = null, pointed = null;
+function update() {
+  const measured = $('basis').value === 'measured';
+  document.querySelectorAll('[data-basis]').forEach(el => { el.hidden = el.dataset.basis !== $('basis').value; });
+  for (const id of ['known', 'second']) document.querySelectorAll('.' + id).forEach(el => { el.textContent = $(id).value === '' ? '–' : `${$(id).value}°`; });
+  const found = read(), ok = !found.problem;
+  view = ok ? found : null;
+  $('message').textContent = found.problem || ''; $('message').hidden = ok;
+  $('results').hidden = $('chart-box').hidden = !ok;
+  $('basis-note').textContent = !measured ? 'The starting index is a typical value. If you know the wavelengths at two angles, use those instead.'
+    : ok ? `Effective index from these values: ${found.lines.map(l => `${l.name.replace(' (CWL)', '').toLowerCase()} ${l.index.toFixed(2)}`).join(', ')}.` : '';
+  $('estimate').hidden = !ok || found.angle <= found.pivot;
+  if (!ok) { $('result-title').textContent = 'At the new angle'; return; }
+  $('estimate').textContent = `Past ${found.pivot}° this is an estimate. Real coatings drift from the formula at steep angles.`;
+
+  const { at, known, angle } = found, was = at(known), now = at(angle);
+  $('result-title').textContent = `At ${angle}°`;
+  $('results').innerHTML = now.rows.map(([name, nm], i) => {
+    const shift = nm - was.rows[i][1];
+    return `<div><dt>${name}</dt><dd>${nmText(nm)} <small>nm</small></dd><dd class="shift">Shift ${signed(shift, 1)} nm (${signed(shift / was.rows[i][1] * 100, 1)}%)</dd></div>`;
+  }).join('') + (now.width ? `<div><dt>Width</dt><dd>${nmText(now.width)} <small>nm</small></dd><dd class="shift">Was ${nmText(was.width)} nm at ${known}°</dd></div>` : '');
+
+  const angles = Array.from({ length: MAX / 5 + 1 }, (_, i) => i * 5);
+  $('table').innerHTML = `<thead><tr><th scope="col">Angle</th>${now.rows.map(([name]) => `<th scope="col">${name} (nm)</th>`).join('')}${now.width ? '<th scope="col">Width (nm)</th>' : ''}</tr></thead><tbody>${
+    angles.map(a => { const v = at(a); return `<tr><th scope="row">${a}°</th>${v.rows.map(([, nm]) => `<td>${nmText(nm)}</td>`).join('')}${v.width ? `<td>${nmText(v.width)}</td>` : ''}</tr>`; }).join('')}</tbody>`;
+  draw();
+}
+
+let plot; // the chart's left and right ends and its width, in drawing units
+function draw() {
+  if (!view) return;
+  const { at, known, angle } = view, svg = $('chart');
+  const w = Math.max(280, svg.clientWidth), h = 300, left = 46, right = w - 92, top = 26, base = h - 42;
+  plot = { left, right };
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const angles = Array.from({ length: MAX + 1 }, (_, i) => i), all = angles.map(at);
+  const values = all.flatMap(v => v.rows.map(([, nm]) => nm));
+  const span = Math.max(...values) - Math.min(...values);
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(s => span / s <= 5) || 10000;
+  const low = Math.floor(Math.min(...values) / step) * step, high = Math.ceil(Math.max(...values) / step) * step;
+  const x = a => left + a / MAX * (right - left), y = nm => base - (nm - low) / (high - low) * (base - top);
+  const line = i => angles.map((a, k) => `${k ? 'L' : 'M'}${x(a).toFixed(1)},${y(all[a].rows[i][1]).toFixed(1)}`).join('');
+  const count = all[0].rows.length, middle = count === 3 ? 1 : -1;
+  let out = '';
+  for (let nm = low; nm <= high + step / 2; nm += step) out += `<path class="rule" d="M${left},${y(nm)} H${right}"/><text class="soft" x="${left - 6}" y="${y(nm) + 4}" text-anchor="end">${nm}</text>`;
+  for (let a = 0; a <= MAX; a += 15) out += `<text class="soft" x="${x(a)}" y="${base + 17}" text-anchor="middle">${a}°</text>`;
+  out += `<text class="soft" x="${(left + right) / 2}" y="${h - 6}" text-anchor="middle">Angle of incidence</text>`;
+  if (count === 3) out += `<path class="band" d="${line(2)}${angles.slice().reverse().map(a => `L${x(a).toFixed(1)},${y(all[a].rows[0][1]).toFixed(1)}`).join('')}Z"/>`;
+  const labels = [];
+  for (let i = 0; i < count; i++) {
+    out += `<path class="curve${i === middle ? ' mid' : ''}" d="${line(i)}"/>`;
+    labels.push(y(all[MAX].rows[i][1]) + 4);
+  }
+  // Keep the names at the ends of the lines apart. The last line is the highest on the chart.
+  if (count === 3) { labels[0] = Math.max(labels[0], labels[1] + 15); labels[2] = Math.min(labels[2], labels[1] - 15); }
+  all[0].rows.forEach(([name], i) => { out += `<text x="${right + 8}" y="${labels[i]}">${name}</text>`; });
+  const marks = known === angle ? [[known, 'Both']] : [[known, 'Known'], [angle, 'New']];
+  const close = marks.length === 2 && Math.abs(x(known) - x(angle)) < 46;
+  marks.forEach(([a, text], k) => {
+    const side = close ? (a < marks[1 - k][0] ? 'end' : 'start') : 'middle';
+    out += `<path class="mark" d="M${x(a)},${top - 6} V${base}"/><text x="${x(a)}" y="${top - 11}" text-anchor="${side}">${text}</text>`;
+    out += at(a).rows.map(([, nm]) => `<circle class="dot" cx="${x(a)}" cy="${y(nm)}" r="4.5"/>`).join('');
+  });
+  if (pointed !== null) out += `<path class="cross" d="M${x(pointed)},${top} V${base}"/>${at(pointed).rows.map(([, nm]) => `<circle class="dot" cx="${x(pointed)}" cy="${y(nm)}" r="4"/>`).join('')}`;
+  svg.innerHTML = out;
+  svg.setAttribute('aria-label', `Wavelength against angle of incidence. ${at(angle).rows.map(([name, nm]) => `${name} is ${nmText(nm)} nm at ${angle}°`).join(', ')}.`);
+  $('reading').textContent = pointed === null ? 'Point at the chart to read any angle.'
+    : `At ${pointed}°: ${at(pointed).rows.map(([name, nm]) => `${name.replace(' (CWL)', '').toLowerCase()} ${nmText(nm)} nm`).join(', ')}.`;
+}
+
+for (const [key, { name }] of Object.entries(TYPES)) $('type').add(new Option(name, key));
+$('stock').insertAdjacentHTML('beforeend', [...new Set(STOCK.map(f => f.kind))].map(kind => `<optgroup label="${kind}">${
+  STOCK.filter(f => f.kind === kind).map(f => `<option value="${f.range}">${f.range}</option>`).join('')}</optgroup>`).join(''));
+
+function useStock(f) {
+  $('type').value = KINDS[f.kind]; $('basis').value = 'measured';
+  $('known').value = 0; $('second').value = 45;
+  buildLines(f.edges);
+  $('stock-note').innerHTML = `Filled in from the <a href="${f.sheet}">${f.range} datasheet</a>.${f.kind === 'Shortpass' && f.edges[1] ? ` The filter starts letting light through again above about ${f.edges[1][0]} nm at 0° and ${f.edges[1][1]} nm at 45°.` : ''}`;
+}
+$('form').addEventListener('input', event => {
+  const id = event.target.id;
+  if (id === 'stock') {
+    const f = STOCK.find(s => s.range === $('stock').value);
+    if (f) useStock(f);
+  } else if (id !== 'angle') $('stock').value = '';
+  if (id === 'type') { // the examples are for 0° and 45°
+    $('known').value = 0; $('second').value = 45;
+    buildLines();
+  }
+  $('stock-note').hidden = !$('stock').value;
+  update();
+});
+$('form').addEventListener('submit', event => event.preventDefault());
+const point = event => {
+  const a = Math.round((event.offsetX - plot.left) / (plot.right - plot.left) * MAX);
+  pointed = Math.min(MAX, Math.max(0, a));
+  draw();
+};
+for (const type of ['pointermove', 'pointerdown']) $('chart').addEventListener(type, point);
+$('chart').addEventListener('pointerleave', () => { pointed = null; draw(); });
+buildLines();
+update();
+let drawn = $('chart').clientWidth;
+addEventListener('resize', () => { if ($('chart').clientWidth !== drawn) { drawn = $('chart').clientWidth; draw(); } });
+</script>
+</body>
+</html>

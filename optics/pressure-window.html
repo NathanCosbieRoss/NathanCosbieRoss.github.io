@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pressure window calculator</title>
-<meta name="description" content="Minimum thickness of a circular or rectangular optical window under pressure.">
+<meta name="description" content="Minimum thickness of a flat optical window or a dome under pressure.">
 <style>
   :root {
     color-scheme: light dark;
@@ -70,6 +70,7 @@
   .arrow { stroke: var(--muted); stroke-width: 1.5; marker-end: url(#tip-muted); }
   .size { stroke: var(--heading); stroke-width: 2; marker-start: url(#tip); marker-end: url(#tip); }
   .extension { stroke: var(--heading); stroke-dasharray: 3 3; }
+  .radius { stroke: var(--heading); stroke-width: 2; marker-end: url(#tip); }
   .size-label { fill: var(--heading); font-weight: 600; }
   footer { font-size: 13px; color: var(--muted); }
   footer a { color: var(--heading); }
@@ -84,10 +85,16 @@
     <a href="games.html">Games</a>
   </nav>
   <h1>Pressure window calculator</h1>
-  <p>Minimum thickness of a flat window with a pressure difference across it</p>
+  <p>Minimum thickness of a flat window or dome with a pressure difference across it</p>
 </div></header>
 
 <main>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <marker id="tip" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--heading)"/></marker>
+      <marker id="tip-muted" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--muted)"/></marker>
+    </defs>
+  </svg>
   <form id="form">
     <section>
       <h2>Window</h2>
@@ -95,26 +102,30 @@
         <legend>Shape</legend>
         <label><input type="radio" name="shape" value="circle" checked> Circular</label>
         <label><input type="radio" name="shape" value="rectangle"> Rectangular</label>
+        <label><input type="radio" name="shape" value="dome"> Dome</label>
+      </fieldset>
+      <fieldset data-for="dome" hidden>
+        <legend>Side with the higher pressure</legend>
+        <label><input type="radio" name="side" value="outside" checked> Outside the curve</label>
+        <label><input type="radio" name="side" value="inside"> Inside the curve</label>
       </fieldset>
       <div class="grid">
-        <div data-for="circle"><label for="diameter">Free diameter (mm)</label><input id="diameter" type="number" step="any" min="0" value="50"></div>
+        <div data-for="circle dome"><label for="diameter">Free diameter (mm)</label><input id="diameter" type="number" step="any" min="0" value="50"></div>
         <div data-for="rectangle" hidden><label for="length">Free length (mm)</label><input id="length" type="number" step="any" min="0" value="60"></div>
         <div data-for="rectangle" hidden><label for="width">Free width (mm)</label><input id="width" type="number" step="any" min="0" value="40"></div>
+        <div data-for="dome" hidden><label for="radius">Outer radius of curve (mm)</label><input id="radius" type="number" step="any" min="0" value="30"></div>
         <div><label for="pressure">Pressure difference</label><input id="pressure" type="number" step="any" min="0" value="1"></div>
         <div><label for="unit">Pressure unit</label><select id="unit"></select></div>
       </div>
       <div class="grid">
         <div><label for="material">Material</label><select id="material"></select></div>
         <div><label for="strength">Material strength (MPa)</label><input id="strength" type="number" step="any" min="0"></div>
+        <div data-for="dome" data-side="outside" hidden><label for="stiffness">Young’s modulus (GPa)</label><input id="stiffness" type="number" step="any" min="0"></div>
         <div><label for="safety">Safety factor</label><input id="safety" type="number" step="any" min="1" value="4"></div>
       </div>
-      <div class="diagram">
+      <div class="diagram" data-for="circle rectangle">
         <div>
           <svg viewBox="0 0 360 206" aria-hidden="true">
-            <defs>
-              <marker id="tip" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--heading)"/></marker>
-              <marker id="tip-muted" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--muted)"/></marker>
-            </defs>
             <text x="180" y="16">Pressure</text>
             <path class="arrow" d="M100 24V64"/><path class="arrow" d="M140 24V64"/><path class="arrow" d="M180 24V64"/><path class="arrow" d="M220 24V64"/><path class="arrow" d="M260 24V64"/>
             <path class="mount" d="M14 58H70V100H110V146H14z"/>
@@ -153,8 +164,41 @@
           <p>Seen from the front, without the mount</p>
         </div>
       </div>
-      <p class="hint"><span data-for="circle">The free diameter is the distance across the part of the window with nothing behind it. It is smaller than the full diameter, because the mount supports the edge.</span><span data-for="rectangle" hidden>The free length and width are the distances across the part of the window with nothing behind it. They are smaller than the full size, because the mount supports the edge.</span> If the window rests only on a seal, measure to the middle of the seal.</p>
-      <p class="hint">For a vacuum chamber in normal air, the pressure difference is 1 atm. Choosing a material fills in a typical strength, which you can change.</p>
+      <div class="diagram" data-for="dome" hidden>
+        <div>
+          <svg viewBox="0 0 360 206" aria-hidden="true">
+            <g data-side="outside"><text x="54" y="34">Pressure</text><path class="arrow" d="M74.3 61.3L95.7 79.3"/><path class="arrow" d="M121.7 24.9L133.5 50.3"/><path class="arrow" d="M180.0 12.0L180.0 40.0"/><path class="arrow" d="M238.3 24.9L226.5 50.3"/><path class="arrow" d="M285.7 61.3L264.3 79.3"/></g>
+            <g data-side="inside" hidden><text x="54" y="34">Pressure inside</text><path class="arrow" d="M134.0 111.4L113.4 94.1"/><path class="arrow" d="M154.6 95.6L143.2 71.2"/><path class="arrow" d="M180.0 90.0L180.0 63.0"/><path class="arrow" d="M205.4 95.6L216.8 71.2"/><path class="arrow" d="M226.0 111.4L246.6 94.1"/></g>
+            <path class="mount" d="M44 118H93.7V142H44z"/>
+            <path class="mount" d="M316 118H266.3V142H316z"/>
+            <path class="glass" d="M81.0 118A104 104 0 0 1 279.0 118H266.3A92 92 0 0 0 93.7 118z"/>
+            <text x="69" y="135">Mount</text>
+            <text x="291" y="135">Mount</text>
+            <path class="radius" d="M180 150L244.0 68.0"/>
+            <circle cx="180" cy="150" r="3" fill="var(--heading)"/>
+            <text class="size-label" x="140" y="134">Outer radius</text>
+            <path class="extension" d="M93.7 142V184M266.3 142V184"/>
+            <path class="size" d="M93.7 176H266.3"/>
+            <text class="size-label" x="180" y="198">Free diameter</text>
+          </svg>
+          <p>Cut through from the side</p>
+        </div>
+        <div>
+          <svg viewBox="0 0 360 206" aria-hidden="true">
+            <path class="mount" d="M33.7 89.7L58.3 110.3V140H33.7z"/><path class="glass" d="M39.9 94.9A98 98 0 0 1 94.6 62.0L97.9 77.6A82 82 0 0 0 52.1 105.1z"/>
+            <path class="mount" d="M141.9 80.9H188.1V140H141.9z"/><path class="glass" d="M159.9 94.9A98 98 0 0 1 214.6 62.0L217.9 77.6A82 82 0 0 0 172.1 105.1z"/>
+            <path class="mount" d="M242.3 112H297.0V140H242.3z"/><path class="glass" d="M268.3 112.0A98 98 0 0 1 334.6 62.0L337.9 77.6A82 82 0 0 0 287.0 112.0z"/>
+            <path class="arrow" d="M265.3 100H241.3"/>
+            <text x="60" y="164">Supported<tspan x="60" dy="17">along curve</tspan></text>
+            <text x="180" y="164">Fixed<tspan x="180" dy="17">rigidly</tspan></text>
+            <text x="300" y="164">Free to<tspan x="300" dy="17">spread</tspan></text>
+          </svg>
+          <p>Three ways the mount can hold the edge</p>
+        </div>
+      </div>
+      <p class="hint" data-for="dome" hidden>The free diameter is the distance across the open base of the dome, inside the mount. The outer radius is the radius of the sphere that the outer surface is part of. For a half sphere, it is half the dome’s outside diameter.</p>
+      <p class="hint" data-for="circle rectangle"><span data-for="circle">The free diameter is the distance across the part of the window with nothing behind it. It is smaller than the full diameter, because the mount supports the edge.</span><span data-for="rectangle" hidden>The free length and width are the distances across the part of the window with nothing behind it. They are smaller than the full size, because the mount supports the edge.</span> If the window rests only on a seal, measure to the middle of the seal.</p>
+      <p class="hint">For a vacuum chamber in normal air, the pressure difference is 1 atm. Choosing a material fills in a typical strength, which you can change.<span data-for="dome" data-side="outside" hidden> It also fills in Young’s modulus, the stiffness used to check for buckling.</span></p>
       <button type="reset">Reset</button>
     </section>
   </form>
@@ -162,46 +206,69 @@
   <section>
     <h2>Minimum thickness</h2>
     <p id="message" role="status" hidden></p>
-    <dl class="results">
+    <dl class="results" data-for="circle rectangle">
       <div><dt>Unclamped edge</dt><dd id="out-unclamped"></dd><p>Resting on a seal or O-ring</p></div>
       <div><dt>Clamped edge</dt><dd id="out-clamped"></dd><p>Held rigidly all the way round</p></div>
       <div><dt>Allowed stress</dt><dd id="out-stress"></dd><p>Strength divided by safety factor</p></div>
     </dl>
-    <p class="hint">If you aren’t sure how the edge will be held, use the thicker figure. That is usually the unclamped one, but a nearly square window can need more when clamped, because clamping adds stress along its edges.</p>
+    <dl class="results" data-for="dome" hidden>
+      <div><dt>Edge supported along the curve</dt><dd id="out-ideal"></dd><p id="why-ideal"></p></div>
+      <div><dt>Edge fixed rigidly</dt><dd id="out-fixed"></dd><p id="why-fixed"></p></div>
+      <div><dt>Edge free to spread</dt><dd id="out-spread"></dd><p id="why-spread"></p></div>
+      <div><dt>Allowed stress</dt><dd id="out-dome-stress"></dd><p>Strength divided by safety factor</p></div>
+    </dl>
+    <div data-for="dome" hidden>
+      <p class="hint">The mount makes a large difference. A dome that is less than a half sphere pushes outwards at its base, so on a flat seat with nothing to stop it spreading, it may need to be nearly as thick as a flat window. If you aren’t sure how the edge will be held, use the thickest figure.</p>
+      <p class="hint">These figures cover strength only. A dome often needs to be thicker than this to be made, polished and handled safely.</p>
+      <p class="hint" id="dome-thick" hidden>This dome is thick compared with its radius, so the edge and buckling figures are only a rough guide here.</p>
+      <p class="hint" id="dome-shallow" hidden>This dome is so shallow that it acts almost like a flat window. Compare it with the Circular option for the same free diameter.</p>
+    </div>
+    <p class="hint" data-for="circle rectangle">If you aren’t sure how the edge will be held, use the thicker figure. That is usually the unclamped one, but a nearly square window can need more when clamped, because clamping adds stress along its edges.</p>
     <p class="hint" id="thick" hidden>This window is thick compared with its opening, so the thin-plate formula is only a rough guide here.</p>
   </section>
 
   <section>
     <h2>What this assumes</h2>
     <ul>
-      <li>The pressure is steady and even, and the window is flat, with uniform thickness and undamaged surfaces and edges.</li>
+      <li data-for="dome" hidden>The dome is part of a sphere, up to a half sphere, with even thickness, no holes, and undamaged surfaces and edges. The pressure is steady and even.</li>
+      <li data-for="dome" hidden>“Supported along the curve” means the seat meets the dome’s edge squarely and adds no bending. Few real mounts manage this.</li>
+      <li data-for="dome" hidden>“Fixed rigidly” means the edge can’t move or tilt at all. It allows for 2.5 times the basic stress, the most that thin-shell theory gives at a perfectly fixed edge.</li>
+      <li data-for="dome" hidden>“Free to spread” uses the thickness of an unclamped flat window with the same free diameter. This is cautious, and very cautious for a deep dome. A complete half sphere doesn’t push outwards, so it doesn’t need this figure.</li>
+      <li data-for="dome" data-side="outside" hidden>Outside pressure can make a thin dome buckle, meaning it suddenly caves in. The buckling check uses 14% of the theoretical buckling pressure, to allow for small shape errors, and then applies your safety factor.</li>
+      <li data-for="dome" data-side="outside" hidden>Outside pressure mostly squeezes the dome, and brittle materials are usually stronger when squeezed. The page ignores that, which is cautious.</li>
+      <li data-for="dome" data-side="inside" hidden>Inside pressure stretches the whole dome. Brittle materials are weakest this way, and small scratches matter more. Buckling isn’t checked, because inside pressure doesn’t cause it.</li>
+      <li data-for="dome" data-side="inside" hidden>Inside pressure also tries to lift the dome off its seat, and pulls a shallower dome’s edge inwards instead of spreading it. The “free to spread” figure covers an edge that can slide either way, but the strength of whatever holds the dome down isn’t checked.</li>
+      <li data-for="dome" hidden>It doesn’t cover the local stress where the edge touches the mount, such as hard spots, chips, uneven clamping or tight seals. Domes often break there, and it needs a detailed computer stress analysis (FEA) and a test.</li>
+      <li data-for="dome" hidden>The edge and buckling figures come from thin-shell theory, so they are only a rough guide once the dome is thicker than about a tenth of its radius.</li>
+      <li data-for="circle rectangle">The pressure is steady and even, and the window is flat, with uniform thickness and undamaged surfaces and edges.</li>
       <li>Strengths are typical published values. Real strength varies with grade, crystal orientation, polish, scratches and time under load, and other sources can differ by a factor of two or more.</li>
       <li>A safety factor of 4 is common for laboratory use. Use a higher one where a failure could hurt someone, or for shock, pressure cycling or heating.</li>
-      <li>Only breakage is considered. Bending may still affect image quality.</li>
+      <li>Only breakage is considered. Bending <span data-for="dome" hidden>or squashing </span>may still affect image quality.</li>
     </ul>
     <p class="hint">This is a first estimate. Have the design checked and pressure tested before anyone relies on it.</p>
   </section>
 
   <footer>
-    Thickness = opening × √(k × safety factor × pressure ÷ strength), using the shorter side of a rectangle. For a circle, k is 0.3125 unclamped and 0.1875 clamped. For a rectangle, k comes from the tables in Roark’s Formulas for Stress and Strain. Strengths from <a href="https://www.crystran.com/wp-content/uploads/2025/09/design-of-pressure-windows_1-1.pdf">Crystran</a>, except silicon, from <a href="https://mmrc.caltech.edu/FTIR/Literature/General/IR_UV-Vis_Optical_Materials.pdf">Caltech</a>.
+    <p data-for="dome" hidden>Basic stress is from the standard formula for a thick-walled sphere, and the free-to-spread figure from the flat circular formula. Buckling pressure = 0.14 × 1.155 × Young’s modulus × (thickness ÷ radius)². The 0.14 is the lowest value of the NASA SP-8032 design rule, quoted in <a href="https://arxiv.org/pdf/2610.15862">this paper</a>. Young’s modulus values are from <a href="https://crystran.com/media/wysiwyg/PDF/Handbook_2023_website.pdf">Crystran</a>.</p>
+    <span data-for="circle rectangle">Thickness = opening × √(k × safety factor × pressure ÷ strength), using the shorter side of a rectangle. For a circle, k is 0.3125 unclamped and 0.1875 clamped. For a rectangle, k comes from the tables in Roark’s Formulas for Stress and Strain.</span> Strengths from <a href="https://www.crystran.com/wp-content/uploads/2025/09/design-of-pressure-windows_1-1.pdf">Crystran</a>, except silicon, from <a href="https://mmrc.caltech.edu/FTIR/Literature/General/IR_UV-Vis_Optical_Materials.pdf">Caltech</a>.
   </footer>
 </main>
 
 <script>
-// Typical rupture modulus or apparent elastic limit, in MPa.
+// Strength: typical rupture modulus or apparent elastic limit, in MPa. Stiffness: Young's modulus, in GPa.
 const MATERIALS = {
-  'N-BK7': 63.5,
-  'Fused silica': 55,
-  'Sapphire': 276,
-  'Calcium fluoride': 36.5,
-  'Magnesium fluoride': 49.6,
-  'Barium fluoride': 26.9,
-  'Lithium fluoride': 11.2,
-  'Zinc selenide': 55.1,
-  'Zinc sulfide (FLIR grade)': 103.4,
-  'Germanium': 89.6,
-  'Silicon': 62,
-  'KRS-5': 26.2,
+  'N-BK7': { strength: 63.5, stiffness: 82 },
+  'Fused silica': { strength: 55, stiffness: 73.1 },
+  'Sapphire': { strength: 276, stiffness: 335 },
+  'Calcium fluoride': { strength: 36.5, stiffness: 75.8 },
+  'Magnesium fluoride': { strength: 49.6, stiffness: 138 },
+  'Barium fluoride': { strength: 26.9, stiffness: 53.07 },
+  'Lithium fluoride': { strength: 11.2, stiffness: 64.97 },
+  'Zinc selenide': { strength: 55.1, stiffness: 67.2 },
+  'Zinc sulfide (FLIR grade)': { strength: 103.4, stiffness: 74.5 },
+  'Germanium': { strength: 89.6, stiffness: 102.7 },
+  'Silicon': { strength: 62, stiffness: 131 },
+  'KRS-5': { strength: 26.2, stiffness: 15.85 },
 };
 const CUSTOM = 'Custom…';
 const UNITS = { bar: 0.1, atm: 0.101325, psi: 0.00689476, kPa: 0.001, MPa: 1 };
@@ -230,6 +297,36 @@ function minimumThickness({ edge, size, otherSize, pressure, strength, safety })
   return opening * Math.sqrt(k * safety * pressure / strength);
 }
 
+// Smallest thickness that keeps the peak membrane stress in a thick-walled sphere within the
+// limit (Lamé's equations), or Infinity if none does.
+function sphereThickness(radius, pressure, stress, outside) {
+  const innerCubed = outside ? 1 - 1.5 * pressure / stress : (2 * stress - pressure) / (2 * stress + 2 * pressure);
+  return innerCubed > 0 ? radius * (1 - Math.cbrt(innerCubed)) : Infinity;
+}
+
+// Bending at a rigidly fixed edge raises the peak stress to at most 2.5 times the membrane stress,
+// for Poisson's ratios of 0.16 and above.
+const FIXED_EDGE = 2.5;
+// Buckling pressure = 0.14 · 2E / √(3(1 − ν²)) · (t / R)², with ν = 0 as the cautious case.
+const BUCKLING = 0.14 * 2 / Math.sqrt(3);
+
+// Sizes in mm; pressure, strength and stiffness in MPa. Each result is [thickness, what set it].
+function domeThickness({ diameter, radius, pressure, strength, stiffness, safety, outside }) {
+  const buckling = outside ? radius * Math.sqrt(safety * pressure / (BUCKLING * stiffness)) : 0;
+  const larger = (thickness, reason) => {
+    const result = buckling > thickness ? [buckling, 'Set by buckling'] : [thickness, reason];
+    return result[0] < radius ? result : [Infinity, 'No thickness is strong enough'];
+  };
+  const stress = strength / safety;
+  const flat = minimumThickness({ edge: 'unclamped', size: diameter, pressure, strength, safety });
+  const ideal = larger(sphereThickness(radius, pressure, stress, outside), 'Set by stress in the dome');
+  return {
+    ideal,
+    fixed: larger(sphereThickness(radius, pressure, stress / FIXED_EDGE, outside), 'Set by stress at the edge'),
+    spread: ideal[0] === Infinity ? ideal : buckling > flat ? [buckling, 'Set by buckling'] : [flat, 'Same as a flat window'],
+  };
+}
+
 const $ = id => document.getElementById(id);
 const value = id => $(id).valueAsNumber || 0;
 
@@ -243,8 +340,14 @@ function show(id, text, unit) {
 
 function update() {
   const shape = document.querySelector('[name=shape]:checked').value;
-  document.querySelectorAll('[data-for]').forEach(el => { el.toggleAttribute('hidden', el.dataset.for !== shape); });
-  const circle = shape === 'circle';
+  const side = document.querySelector('[name=side]:checked').value;
+  document.querySelectorAll('[data-for], [data-side]').forEach(el => {
+    const { for: shapes = shape, side: onlySide = side } = el.dataset;
+    el.toggleAttribute('hidden', !shapes.split(' ').includes(shape) || onlySide !== side);
+  });
+  const circle = shape !== 'rectangle';
+  const dome = shape === 'dome';
+  const radius = value('radius');
 
   const window = {
     size: value(circle ? 'diameter' : 'length'),
@@ -257,8 +360,11 @@ function update() {
   const problem =
     circle && !(window.size > 0) ? 'Enter a free diameter.' :
     !circle && !(window.size > 0 && window.otherSize > 0) ? 'Enter a free length and width.' :
+    dome && !(radius > 0) ? 'Enter the outer radius of the curve.' :
+    dome && window.size >= 2 * radius ? 'The free diameter must be less than twice the outer radius. A half sphere is the deepest dome this covers.' :
     !(window.pressure > 0) ? 'Enter a pressure difference above 0.' :
     !(window.strength > 0) ? 'Enter a material strength.' :
+    dome && side === 'outside' && !(value('stiffness') > 0) ? 'Enter Young’s modulus.' :
     !(window.safety >= 1) ? 'Enter a safety factor of 1 or more.' : '';
   $('message').textContent = problem;
   $('message').hidden = !problem;
@@ -272,22 +378,36 @@ function update() {
 
   const thickest = Math.max(thickness('unclamped'), thickness('clamped'));
   const opening = circle ? window.size : Math.min(window.size, window.otherSize);
-  $('thick').hidden = Boolean(problem) || thickest <= opening / 5;
+  $('thick').hidden = dome || Boolean(problem) || thickest <= opening / 5;
+
+  if (dome) {
+    const results = domeThickness({ ...window, diameter: window.size, radius, stiffness: value('stiffness') * 1000, outside: side === 'outside' });
+    for (const [name, [t, reason]] of Object.entries(results)) {
+      show('out-' + name, problem || t === Infinity ? '–' : roundUp(t), 'mm');
+      $('why-' + name).textContent = problem ? '' : reason;
+    }
+    show('out-dome-stress', problem ? '–' : (window.strength / window.safety).toFixed(1), 'MPa');
+    const fixed = results.fixed[0];
+    $('dome-shallow').hidden = fixed === Infinity || Boolean(problem) || fixed <= thickness('clamped');
+    $('dome-thick').hidden = fixed === Infinity || Boolean(problem) || fixed <= radius / 10;
+  }
 }
 
-function fillStrength() {
-  const strength = MATERIALS[$('material').value];
-  if (strength) $('strength').value = strength;
+function fillMaterial() {
+  const material = MATERIALS[$('material').value];
+  if (!material) return;
+  $('strength').value = material.strength;
+  $('stiffness').value = material.stiffness;
 }
 
 for (const name of [...Object.keys(MATERIALS), CUSTOM]) $('material').add(new Option(name));
 for (const name of Object.keys(UNITS)) $('unit').add(new Option(name));
-$('material').addEventListener('input', fillStrength);
-$('strength').addEventListener('input', () => { $('material').value = CUSTOM; });
+$('material').addEventListener('input', fillMaterial);
+for (const id of ['strength', 'stiffness']) $(id).addEventListener('input', () => { $('material').value = CUSTOM; });
 $('form').addEventListener('input', update);
 $('form').addEventListener('submit', event => event.preventDefault());
-$('form').addEventListener('reset', () => setTimeout(() => { fillStrength(); update(); }));
-fillStrength();
+$('form').addEventListener('reset', () => setTimeout(() => { fillMaterial(); update(); }));
+fillMaterial();
 update();
 </script>
 </body>
