@@ -75,13 +75,34 @@
   .step { display: flex; gap: 12px; padding: 6px 0; cursor: pointer; }
   .step input { flex: none; width: 19px; height: 19px; margin: 2px 0 0; accent-color: var(--brand); }
   .step:has(:checked) span { color: var(--muted); text-decoration: line-through; }
+  .step-row { display: flex; gap: 8px; align-items: flex-start; }
+  .step-row .step { flex: 1; min-width: 0; }
+  .bell { flex: none; width: 40px; height: 36px; padding: 0; display: grid; place-items: center; color: var(--muted); border-color: transparent; }
+  .bell svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .bell[aria-pressed=true] { color: #1e2430; background: var(--accent); border-color: var(--accent); }
+  .bell[aria-pressed=true] svg { fill: currentColor; }
+  .bell:disabled { opacity: .35; cursor: default; background: none; }
+  .alarms { background: var(--surface-2); border-radius: 6px; padding: 12px 14px; margin-bottom: 14px; }
+  .alarms h3 { font-size: 15px; font-weight: 600; color: var(--heading); }
+  .alarms .hint { margin-top: 4px; }
+  .alarms .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  #ringing {
+    position: fixed; inset: auto 0 0; z-index: 1; padding: 18px 16px max(18px, env(safe-area-inset-bottom));
+    background: var(--accent); color: #1e2430; box-shadow: 0 -4px 20px rgb(0 0 0 / .35);
+  }
+  #ringing > div { max-width: 828px; max-height: 60vh; overflow: auto; margin: 0 auto; padding: 3px; }
+  #ringing ul { list-style: none; padding: 0; margin: 4px 0 12px; font-size: 18px; }
+  #ringing .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  #ringing button { height: 46px; color: #1e2430; border-color: #1e2430; background: none; }
+  #ringing #done-alarm { background: #1e2430; color: #fff; }
+  #ringing button:focus-visible { outline-color: #1e2430; outline-offset: 2px; }
   footer { font-size: 13px; color: var(--muted); }
   footer p + p { margin-top: 8px; }
   footer a { color: var(--heading); }
   @media (max-width: 480px) { #plan > li { grid-template-columns: 52px minmax(0, 1fr); } section, fieldset { padding: 16px; } }
   @media print {
     :root { color-scheme: light; --bg: #fff; --surface: #fff; --surface-2: #fff; --border: #bbb; --text: #000; --muted: #333; --heading: #000; }
-    form, .menu, button, .tag, header p { display: none !important; }
+    form, .menu, button, .alarms, #ringing, .tag, header p { display: none !important; }
     header { background: none; color: #000; border: 0; }
     header div, main { padding: 0; }
     section { border: 0; padding: 8px 0; }
@@ -138,15 +159,33 @@
     <div id="output">
       <dl class="results" id="summary"></dl>
       <ul class="notes" id="notes"></ul>
+      <div class="alarms">
+        <h3 id="alarm-status" role="status"></h3>
+        <p class="message" id="alarm-sound" hidden>Sound is off after reloading the page. Press anywhere on the page to turn it back on.</p>
+        <p class="hint">Alarms only ring while this page is open and your device is awake. Keep the page on screen, with the volume up and silent mode off. If you can't afford to miss a step, set a timer elsewhere too.</p>
+        <div class="buttons">
+          <button type="button" id="test-alarm">Test the sound</button>
+          <button type="button" id="clear-alarms">Clear alarms</button>
+        </div>
+      </div>
       <ol id="plan"></ol>
     </div>
   </section>
 
   <footer>
     <p>Times are a guide, because ovens and joints vary. If the label on your meat gives different instructions, follow those. Poultry, pork and rolled joints must be cooked right through: the thickest part should reach 70°C and stay there for 2 minutes, or reach 75°C for 30 seconds, with clear juices and no pink meat.</p>
-    <p>Roasting times are based on guidance from <a href="https://www.gov.uk/government/publications/christmas-food-hygiene/christmas-food-hygiene">GOV.UK</a> (turkey), <a href="https://www.simplybeefandlamb.co.uk/how-to-guides/cooking/beef/roast/">Simply Beef and Lamb</a> and <a href="https://orders.booths.co.uk/cooking-your-meat">Booths</a> (chicken and pork). Your choices and ticks are saved only in this browser.</p>
+    <p>Roasting times are based on guidance from <a href="https://www.gov.uk/government/publications/christmas-food-hygiene/christmas-food-hygiene">GOV.UK</a> (turkey), <a href="https://www.simplybeefandlamb.co.uk/how-to-guides/cooking/beef/roast/">Simply Beef and Lamb</a> and <a href="https://orders.booths.co.uk/cooking-your-meat">Booths</a> (chicken and pork). Your choices, ticks and alarms are saved only in this browser.</p>
   </footer>
 </main>
+
+<div id="ringing" role="alertdialog" aria-labelledby="ringing-title" aria-describedby="ringing-steps" hidden><div>
+  <h2 id="ringing-title" style="color: inherit">Alarm</h2>
+  <ul id="ringing-steps"></ul>
+  <div class="buttons">
+    <button type="button" id="done-alarm">Done, tick it off</button>
+    <button type="button" id="stop-alarm">Stop the alarm</button>
+  </div>
+</div></div>
 
 <script>
 'use strict';
@@ -341,7 +380,10 @@ const state = {
   serve: /^\d\d:\d\d$/.test(saved.serve) ? saved.serve : '16:00',
   // Ticks are for one dinner, so drop them after 18 hours.
   ticks: Array.isArray(saved.ticks) && Date.now() - saved.tickedAt < 18 * 3600e3 ? saved.ticks : [],
-  tickedAt: saved.tickedAt || 0
+  tickedAt: saved.tickedAt || 0,
+  // Alarms belong to one dinner, held as the time it is served, and end half an hour after it.
+  alarms: Array.isArray(saved.alarms) && saved.dinner > Date.now() - 1800e3 ? saved.alarms : [],
+  dinner: saved.dinner || 0
 };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 
@@ -395,7 +437,7 @@ function update() {
 
   const list = $('plan'); list.replaceChildren();
   const heading = text => { const li = document.createElement('li'); li.className = 'day'; li.textContent = text; list.append(li); };
-  shown = { serve, rows: [] };
+  shown = { serve, rows: [], steps: [] };
   let row = null, dayBefore = false;
   for (const s of plan.steps) {
     const at = serve - s.before;
@@ -410,9 +452,15 @@ function update() {
     }
     const label = document.createElement('label'), input = document.createElement('input'), span = document.createElement('span');
     label.className = 'step'; input.type = 'checkbox'; input.value = s.id; input.checked = state.ticks.includes(s.id);
-    span.textContent = s.text; label.append(input, span); row.box.append(label);
+    span.textContent = s.text; label.append(input, span);
+    const line = document.createElement('div'), bell = document.createElement('button');
+    line.className = 'step-row'; bell.type = 'button'; bell.className = 'bell'; bell.value = s.id;
+    bell.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 1.5h-15zM10 21h4"/></svg>';
+    bell.setAttribute('aria-label', `Alarm at ${clock(at)}: ${s.text}`);
+    line.append(label, bell); row.box.append(line);
+    shown.steps.push({ id: s.id, text: s.text, before: s.before, bell });
   }
-  markNext();
+  markNext(); showAlarms();
 }
 
 // While the dinner is under way by the clock, mark the first row that still has something to do.
@@ -433,6 +481,115 @@ function markNext() {
   }
 }
 
+// Alarms
+const alarmTime = step => { const d = new Date(state.dinner); return d.setMinutes(d.getMinutes() - step.before); };
+const pending = () => shown ? shown.steps.filter(s => state.alarms.includes(s.id) && !state.ticks.includes(s.id) && alarmTime(s) > Date.now()) : [];
+let ringing = [], checked = Date.now(), audio = null, beeps = 0, wake = null;
+
+// The next time the clock reaches serving time, or a dinner served within the last half hour.
+function nextDinner() {
+  const [h, m] = state.serve.split(':').map(Number), d = new Date();
+  d.setHours(h, m, 0, 0);
+  if (d.getTime() < Date.now() - 1800e3) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
+function showAlarms() {
+  if (!shown) return;
+  const now = Date.now();
+  for (const s of shown.steps) {
+    const past = alarmTime(s) <= now;
+    s.bell.disabled = past;
+    s.bell.title = past ? 'This time has passed' : 'Alarm';
+    s.bell.setAttribute('aria-pressed', !past && state.alarms.includes(s.id));
+  }
+  const set = pending();
+  let status = 'Press the bell next to a step to set an alarm';
+  if (set.length) {
+    const first = new Date(alarmTime(set[0])), days = Math.round((new Date(first).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+    status = `${set.length} alarm${set.length > 1 ? 's' : ''} set. ${set.length > 1 ? 'The first is' : 'It rings'} at ${clock(first.getHours() * 60 + first.getMinutes())}${days ? ' tomorrow' : ''}.`;
+  }
+  if ($('alarm-status').textContent !== status) $('alarm-status').textContent = status;
+  $('clear-alarms').hidden = !set.length;
+  $('alarm-sound').hidden = !(set.length || ringing.length) || !!audio && audio.state === 'running';
+  keepAwake(set.length > 0);
+}
+
+// Browsers only allow sound after the person has pressed something.
+function unlockSound() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  if (!audio) { audio = new Audio(); audio.onstatechange = showAlarms; }
+  if (audio.state !== 'running') audio.resume().catch(() => {});
+}
+function beep() {
+  if (!audio || audio.state !== 'running') return;
+  for (const [i, pitch] of [880, 1175, 880, 1175].entries()) {
+    const t = audio.currentTime + 0.02 + i * 0.18, tone = audio.createOscillator(), gain = audio.createGain();
+    tone.type = 'square'; tone.frequency.value = pitch;
+    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(0.35, t + 0.01);
+    gain.gain.setValueAtTime(0.35, t + 0.12); gain.gain.linearRampToValueAtTime(0, t + 0.15);
+    tone.connect(gain).connect(audio.destination); tone.start(t); tone.stop(t + 0.16);
+  }
+}
+
+async function keepAwake(on) {
+  if (!on) { if (wake) { wake.release(); wake = null; } return; }
+  if (wake || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+  wake = { release() {} }; // holds the place while the request is on its way
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    lock.addEventListener('release', () => { if (wake === lock) wake = null; });
+    if (wake) wake = lock; else lock.release();
+  } catch { wake = null; }
+}
+
+const title = document.title;
+function showRinging() {
+  const was = $('ringing').hidden;
+  $('ringing').hidden = !ringing.length;
+  document.body.style.paddingBottom = ringing.length ? $('ringing').offsetHeight + 'px' : '';
+  document.title = ringing.length ? 'Alarm: ' + ringing[0].text : title;
+  $('done-alarm').textContent = ringing.length > 1 ? 'Done, tick them off' : 'Done, tick it off';
+  $('ringing-steps').replaceChildren(...ringing.map(s => { const li = document.createElement('li'); li.textContent = `${clock(shown.serve - s.before)}  ${s.text}`; return li; }));
+  if (was && ringing.length) $('stop-alarm').focus({ preventScroll: true });
+}
+function stopRinging() { ringing = []; showRinging(); showAlarms(); }
+
+function checkAlarms() {
+  const now = Date.now();
+  if (shown) {
+    // Anything due since the last check rings, even if the device has been asleep in between.
+    const due = shown.steps.filter(s => state.alarms.includes(s.id) && !state.ticks.includes(s.id) && alarmTime(s) > checked && alarmTime(s) <= now);
+    if (due.length) { ringing.push(...due); beeps = 90; showRinging(); markNext(); }
+  }
+  checked = now;
+  if (state.dinner < now - 1800e3) { state.alarms = []; state.dinner = nextDinner(); save(); }
+  if (ringing.length && beeps > 0) { // about three minutes of sound, then only the message stays
+    beeps--; beep();
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  }
+  showAlarms();
+}
+
+$('plan').addEventListener('click', e => {
+  const bell = e.target.closest('.bell');
+  if (!bell) return;
+  unlockSound();
+  state.alarms = state.alarms.includes(bell.value) ? state.alarms.filter(id => id !== bell.value) : [...state.alarms, bell.value];
+  save(); showAlarms();
+});
+$('clear-alarms').addEventListener('click', () => { state.alarms = []; save(); showAlarms(); });
+$('test-alarm').addEventListener('click', () => { unlockSound(); if (audio) audio.resume().then(beep, () => {}); });
+$('stop-alarm').addEventListener('click', stopRinging);
+$('done-alarm').addEventListener('click', () => {
+  const ids = ringing.map(s => s.id);
+  state.ticks = [...new Set([...state.ticks, ...ids])]; state.tickedAt = Date.now(); save();
+  for (const input of document.querySelectorAll('#plan input')) if (ids.includes(input.value)) input.checked = true;
+  markNext(); stopRinging();
+});
+document.addEventListener('click', () => { if (state.alarms.length) unlockSound(); });
+
 $('form').addEventListener('submit', e => e.preventDefault());
 $('form').addEventListener('input', e => {
   const t = e.target;
@@ -442,19 +599,29 @@ $('form').addEventListener('input', e => {
   else if (t.id === 'unit') { state.unit = t.value; showMeat(); }
   else if (t.id === 'done') state.done[state.meat] = t.value;
   else if (t.id === 'oven') state.oven = t.value;
-  else if (t.id === 'serve' && t.value) state.serve = t.value;
+  else if (t.id === 'serve' && t.value) { state.serve = t.value; state.dinner = nextDinner(); }
+  if (ringing.length) stopRinging();
   save(); update();
 });
 $('plan').addEventListener('change', () => {
   state.ticks = [...document.querySelectorAll('#plan input:checked')].map(i => i.value);
   state.tickedAt = Date.now();
   save(); markNext();
+  if (ringing.some(s => state.ticks.includes(s.id))) { ringing = ringing.filter(s => !state.ticks.includes(s.id)); showRinging(); }
+  showAlarms();
 });
 $('clear').addEventListener('click', () => { state.ticks = []; save(); update(); });
 $('print').addEventListener('click', () => window.print());
 setInterval(markNext, 15000);
-document.addEventListener('visibilitychange', markNext);
+document.addEventListener('visibilitychange', () => { markNext(); checkAlarms(); });
+if (state.dinner < Date.now() - 1800e3) state.dinner = nextDinner();
 showMeat(); update();
+// Browsers slow a page's own timers when it is in the background, but not a worker's.
+try {
+  const worker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 2000)'])));
+  worker.onmessage = checkAlarms;
+  worker.onerror = () => setInterval(checkAlarms, 2000);
+} catch { setInterval(checkAlarms, 2000); }
 </script>
 </body>
 </html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text case converter</title>
+<meta name="description" content="Change text to upper case, lower case or sentence case.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  textarea:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  textarea {
+    display: block; width: 100%; min-height: 240px; padding: 10px 12px; font: inherit; font-size: 16px; resize: vertical;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  textarea[readonly] { background: var(--surface-2); }
+  h2 label { display: block; }
+  fieldset { border: 0; padding: 0; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+  legend { padding: 0; font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 10px; }
+  .choice { position: relative; }
+  .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .choice span { display: block; padding: 8px 16px; color: var(--heading); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; }
+  .choice input:checked + span { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .choice input:focus-visible + span { outline: 2px solid var(--heading); outline-offset: 2px; }
+  .boxes { display: grid; gap: 16px; }
+  .boxes section { margin: 0; }
+  .boxes + footer { margin-top: 16px; }
+  .actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .actions span { font-size: 13px; color: var(--muted); }
+  button:disabled { opacity: .5; cursor: default; }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  @media (min-width: 700px) { .boxes { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { section { padding: 16px; } textarea { min-height: 170px; } }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Tools</a>
+  </nav>
+  <h1>Text case converter</h1>
+  <p>Change text to upper case, lower case or sentence case</p>
+</div></header>
+
+<main>
+  <fieldset id="cases">
+    <legend>Change to</legend>
+    <label class="choice"><input type="radio" name="case" value="upper" checked><span>UPPER CASE</span></label>
+    <label class="choice"><input type="radio" name="case" value="lower"><span>lower case</span></label>
+    <label class="choice"><input type="radio" name="case" value="sentence"><span>Sentence case</span></label>
+  </fieldset>
+
+  <div class="boxes">
+    <section>
+      <h2><label for="text">Your text</label></h2>
+      <textarea id="text" placeholder="Type or paste your text here"></textarea>
+      <div class="actions"><button type="button" id="clear">Clear</button></div>
+    </section>
+    <section>
+      <h2><label for="result">Result</label></h2>
+      <textarea id="result" readonly></textarea>
+      <div class="actions"><button type="button" id="copy">Copy result</button><span id="status" role="status"></span></div>
+    </section>
+  </div>
+
+  <footer>
+    <p id="note" hidden>Sentence case starts each sentence and each new line with a capital. It can’t recognise names or abbreviations such as London or NASA, so check those afterwards.</p>
+    <p>Your text stays in your browser and isn’t sent anywhere.</p>
+  </footer>
+</main>
+
+<script>
+// Full stops in these don't end a sentence.
+const ABBREVIATION = /(?<!\p{L})(?:e\.g|i\.e|a\.m|p\.m|vs|approx|cf)\.$/u;
+
+function sentenceCase(text) {
+  const lower = text.toLowerCase();
+  let result = '', start = true;
+  // Split into words, sentence endings (with any closing quotes or brackets), line breaks and other characters.
+  for (const { 0: part, index } of lower.matchAll(/[\p{L}\p{M}\p{N}]+|[.!?…]+["'”’)\]]*|[\r\n]+|[^]/gu)) {
+    const end = index + part.length;
+    if (/^[\p{L}\p{N}]/u.test(part)) {
+      // A sentence that starts with a number, such as "3 lenses", needs no capital.
+      const [first] = part;
+      result += start ? first.toUpperCase() + part.slice(first.length) : part;
+      start = false;
+      continue;
+    }
+    result += part;
+    // The space after it tells the end of a sentence from the dot in 3.5 or example.com.
+    const sentenceEnd = /^[.!?…]/.test(part) && /^\s?$/.test(lower.charAt(end)) && !ABBREVIATION.test(lower.slice(Math.max(0, end - 8), end));
+    if (sentenceEnd || /^[\r\n]/.test(part)) start = true;
+  }
+  // The word "I", alone or in I'm, I'll, I've and I'd, but not in "i.e." or a numeral such as (i).
+  return result.replace(/(?<![\p{L}\p{N}.'’(/-])i(?=['’](?:m|ll|ve|d)(?!\p{L})|[\s,;:!?"”]|\.(?!\p{L})|$)/gu, 'I');
+}
+
+const CASES = { upper: text => text.toUpperCase(), lower: text => text.toLowerCase(), sentence: sentenceCase };
+
+const $ = id => document.getElementById(id);
+
+function update() {
+  const chosen = document.querySelector('[name="case"]:checked').value;
+  $('result').value = CASES[chosen]($('text').value);
+  $('note').hidden = chosen !== 'sentence';
+  $('copy').disabled = $('clear').disabled = !$('text').value;
+  $('status').textContent = '';
+}
+
+$('text').addEventListener('input', update);
+$('cases').addEventListener('change', update);
+$('clear').addEventListener('click', () => { $('text').value = ''; update(); $('text').focus(); });
+$('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('result').value);
+    $('status').textContent = 'Copied';
+  } catch {
+    $('result').select();
+    $('status').textContent = 'Press Ctrl+C to copy';
+  }
+});
+update();
+</script>
+</body>
+</html>

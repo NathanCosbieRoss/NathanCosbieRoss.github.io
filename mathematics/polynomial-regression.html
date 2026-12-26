@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polynomial regression calculator</title>
+<meta name="description" content="Paste in x and y data, choose the highest power and get the equation of the best-fitting curve.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select, textarea {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  button {
+    height: 40px; padding: 0 16px; font: inherit; cursor: pointer;
+    color: var(--heading); background: none; border: 1px solid var(--field); border-radius: 5px;
+  }
+  footer { font-size: 13px; color: var(--muted); }
+  .entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 20px; }
+  .entry > div { display: grid; gap: 14px; align-content: start; }
+  textarea { height: 236px; padding: 8px 10px; line-height: 1.4; resize: vertical; font-variant-numeric: tabular-nums; }
+  .equation { font-size: 21px; font-weight: 600; line-height: 1.7; color: var(--heading); overflow-wrap: anywhere; }
+  .equation span { display: inline-block; }
+  sup { line-height: 0; font-size: 70%; }
+  .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 18px; }
+  .buttons .hint { margin: 0; }
+  .note { padding: 10px 14px; margin-bottom: 14px; background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: var(--muted); }
+  .key span::before { content: ''; display: inline-block; vertical-align: middle; margin-right: 7px; }
+  .key .dot::before { width: 9px; height: 9px; border-radius: 50%; background: var(--point); }
+  .key .line::before { width: 20px; height: 2px; background: var(--heading); }
+  #plot { position: relative; margin: 6px 0 16px; --point: #b45f06; }
+  .key { --point: #b45f06; }
+  @media (prefers-color-scheme: dark) { #plot, .key { --point: #ffc107; } }
+  svg { display: block; width: 100%; height: 340px; touch-action: pan-y; }
+  svg text { font-size: 12px; fill: var(--muted); }
+  .gridline { stroke: var(--border); }
+  .curve { fill: none; stroke: var(--heading); stroke-width: 2; }
+  .point { fill: var(--point); stroke: var(--surface); stroke-width: 1.5; }
+  .marker { stroke: var(--field); }
+  #tip { position: absolute; top: 0; padding: 6px 10px; font-size: 13px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums;
+    background: var(--surface); border: 1px solid var(--field); border-radius: 5px; }
+  #stats { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .read { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 16px; align-items: end; }
+  .read output { font-size: 21px; font-weight: 600; color: var(--heading); overflow-wrap: anywhere; }
+  summary { cursor: pointer; font-size: 16px; font-weight: 600; color: var(--heading); }
+  .table { max-height: 380px; overflow: auto; margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { position: sticky; top: 0; font-size: 13px; font-weight: 600; color: var(--muted); background: var(--surface); }
+  @media (max-width: 560px) {
+    .entry { grid-template-columns: minmax(0, 1fr); }
+    #stats { grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); }
+    .read { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    th, td { padding: 5px 4px; font-size: 13px; }
+    svg { height: 280px; }
+  }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Mathematics</a>
+  </nav>
+  <h1>Polynomial regression calculator</h1>
+  <p>Paste in your data, choose the highest power and get the equation of the best-fitting curve</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>Your data</h2>
+      <div class="entry">
+        <label>Points, one per line: x then y
+<textarea id="data" spellcheck="false" autocomplete="off" aria-describedby="data-hint">0	2.1
+1	2.9
+2	5.2
+3	8.8
+4	14.1
+5	20.7
+6	29.2
+7	38.6</textarea></label>
+        <div>
+          <label>Highest power<select id="power"></select></label>
+          <label>Digits in the equation<select id="digits">
+            <option>3</option><option>4</option><option selected>6</option><option>8</option><option>10</option><option>15</option>
+          </select></label>
+          <label>Write the equation in terms of<select id="origin">
+            <option value="zero">x</option><option value="middle">x minus a middle value</option>
+          </select></label>
+        </div>
+      </div>
+      <p class="hint" id="data-hint">The numbers shown are an example, so replace them with your own. You can paste two columns straight from a spreadsheet, or separate x and y with a space or comma. A heading on the first line is ignored.</p>
+    </section>
+  </form>
+
+  <section>
+    <h2>Fitted equation</h2>
+    <p id="message" class="message" role="status" hidden></p>
+    <div id="results">
+      <p id="equation" class="equation"></p>
+      <div class="buttons">
+        <button type="button" id="copy-text">Copy equation</button>
+        <button type="button" id="copy-excel">Copy Excel formula</button>
+        <span class="hint" id="copied" role="status">The Excel formula reads x from cell A1 and uses 15 digits.</span>
+      </div>
+      <p id="note" class="note" hidden></p>
+      <div class="key"><span class="dot">Your points</span><span class="line">Fitted curve</span></div>
+      <div id="plot"><svg id="chart" role="img"></svg><div id="tip" hidden></div></div>
+      <dl class="results" id="stats"></dl>
+      <p class="hint">R² is the share of the variation in y that the curve explains, where 1 is a perfect fit. It never falls when you raise the power, so compare powers with adjusted R², which allows for the extra terms. The standard error is the typical distance of a point from the curve, in the units of y.</p>
+    </div>
+  </section>
+
+  <div id="more">
+    <section>
+      <h2>Read a value from the curve</h2>
+      <div class="read">
+        <label>x<input id="at" type="number" step="any"></label>
+        <output id="value" for="at"></output>
+      </div>
+      <p id="outside" class="hint" hidden>This x is outside your data. Polynomials can swing away quickly there, so treat the value with caution.</p>
+    </section>
+    <section>
+      <details>
+        <summary>Every point against the curve</summary>
+        <div class="table" tabindex="0" role="region" aria-label="Every point against the curve"><table>
+          <thead><tr><th scope="col">x</th><th scope="col">y</th><th scope="col">Fitted y</th><th scope="col">Difference</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+      </details>
+    </section>
+  </div>
+
+  <footer>
+    This is an ordinary least squares fit: it makes the sum of the squared vertical distances from the points to the curve as small as possible, with every point counted equally. Your data stays in your browser.
+  </footer>
+</main>
+
+<script>
+const MAX_POINTS = 5000;
+
+// Reads one point per line. Returns { points } or { problem }.
+function readPoints(text) {
+  const points = [];
+  let seen = 0;
+  for (const [i, raw] of text.split(/\r?\n/).entries()) {
+    const line = raw.trim().replace(/[\u2212\u2013]/g, '-');
+    if (!line) continue;
+    const separator = line.includes('\t') ? '\t' : line.includes(';') ? ';' : line.includes(',') ? ',' : /\s+/;
+    const cells = line.split(separator).map(cell => cell.trim());
+    while (cells.length > 2 && !cells.at(-1)) cells.pop();
+    const numbers = cells.map(toNumber);
+    seen++;
+    if (cells.length === 2 && numbers.every(Number.isFinite)) points.push({ x: numbers[0], y: numbers[1] });
+    else if (seen === 1 && !cells.some(cell => /^[-+.]?\d/.test(cell))) continue; // A heading.
+    else return { problem: `Line ${i + 1} (“${line.length > 30 ? line.slice(0, 30) + '…' : line}”) should be two numbers, x then y. Use a full stop for the decimal point.` };
+  }
+  if (points.length > MAX_POINTS) return { problem: `This page takes up to ${MAX_POINTS.toLocaleString('en-GB')} points, and there are ${points.length.toLocaleString('en-GB')} here.` };
+  return { points };
+}
+function toNumber(cell) {
+  if (/^[-+]?\d{1,3}(,\d{3})+(\.\d*)?$/.test(cell)) cell = cell.replaceAll(',', '');
+  return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(cell) ? Number(cell) : NaN;
+}
+
+const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
+
+// Least squares fit. x is first scaled to t, between -1 and 1, and the powers of t are made
+// perpendicular to each other over the data. That stays accurate where solving the usual
+// normal equations for high powers would not.
+function fitPolynomial(points, power) {
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  const low = xs.reduce((a, b) => Math.min(a, b)), high = xs.reduce((a, b) => Math.max(a, b));
+  const middle = low / 2 + high / 2, half = high / 2 - low / 2;
+  const t = xs.map(x => (x - middle) / half);
+  const size = ys.reduce((a, b) => Math.max(a, Math.abs(b)), 0);
+
+  const columns = [], shapes = []; // Each column at the data, and as powers of t.
+  const inT = Array(power + 1).fill(0);
+  let left = [...ys];
+  for (let k = 0; k <= power; k++) {
+    let column = k ? columns[k - 1].map((value, i) => value * t[i]) : xs.map(() => 1);
+    let shape = k ? [0, ...shapes[k - 1]] : [1];
+    for (let pass = 0; pass < 2; pass++) for (let j = 0; j < k; j++) {
+      const overlap = dot(column, columns[j]);
+      column = column.map((value, i) => value - overlap * columns[j][i]);
+      shape = shape.map((value, i) => value - overlap * (shapes[j][i] ?? 0));
+    }
+    const length = Math.sqrt(dot(column, column));
+    columns.push(column.map(value => value / length));
+    shapes.push(shape.map(value => value / length));
+    const amount = dot(columns[k], left);
+    left = left.map((value, i) => value - amount * columns[k][i]);
+    // Rounding leaves a trace of powers that aren't really there.
+    if (Math.abs(amount) > 1e-13 * size * Math.sqrt(xs.length)) shapes[k].forEach((value, i) => { inT[i] += amount * value; });
+  }
+
+  const at = x => horner(inT, (x - middle) / half);
+  const fitted = xs.map(at);
+  const differences = ys.map((y, i) => Math.abs(y - fitted[i]) < 1e-12 * size ? 0 : y - fitted[i]);
+  const mean = ys.reduce((a, b) => a + b, 0) / ys.length;
+  const total = ys.reduce((sum, y) => sum + (y - mean) ** 2, 0), missed = dot(differences, differences);
+  const spare = ys.length - power - 1;
+  const flat = ys.every(y => y === ys[0]);
+  return {
+    at, fitted, differences, low, high, spare,
+    r2: flat ? NaN : 1 - missed / total,
+    adjusted: flat || !spare ? NaN : 1 - (missed / spare) / (total / (ys.length - 1)),
+    error: spare ? Math.sqrt(missed / spare) : NaN,
+    // Coefficients of powers of (x - origin), lowest first.
+    coefficients: origin => {
+      const shift = (origin - middle) / half;
+      const sums = Array(power + 1).fill(0), sizes = Array(power + 1).fill(0);
+      for (let k = power; k >= 0; k--) {
+        for (let i = power; i >= 0; i--) {
+          sums[i] = sums[i] * shift + (i ? sums[i - 1] / half : inT[k]);
+          sizes[i] = sizes[i] * Math.abs(shift) + (i ? sizes[i - 1] / half : Math.abs(inT[k]));
+        }
+      }
+      return sums.map((sum, i) => Math.abs(sum) <= 1e-13 * sizes[i] ? 0 : sum);
+    },
+  };
+}
+const horner = (coefficients, x) => coefficients.reduceRight((sum, value) => sum * x + value, 0);
+
+// A round number near the middle of the data.
+function roundMiddle(low, high) {
+  const middle = low / 2 + high / 2, step = 10 ** Math.floor(Math.log10((high - low) / 2));
+  return Number((Math.round(middle / step) * step).toPrecision(12)) || 0;
+}
+
+const $ = id => document.getElementById(id);
+const round = (number, digits) => Number(number.toPrecision(digits));
+const isLong = (number, digits) => number && (Math.abs(number) < 1e-4 || Math.abs(number) >= 10 ** Math.max(digits, 6));
+
+function numberHtml(number, digits = 6) {
+  if (!Number.isFinite(number)) return '–';
+  const value = round(number, digits), sign = value < 0 ? '−' : '';
+  if (!isLong(value, digits)) return sign + new Intl.NumberFormat('en-GB', { maximumSignificantDigits: digits, useGrouping: false }).format(Math.abs(value));
+  const [front, power] = Math.abs(value).toExponential().split('e');
+  return `${sign}${front} × 10<sup>${power.replace('+', '').replace('-', '−')}</sup>`;
+}
+
+// Joins the terms, highest power first, using the given ways to write a number and a power of x.
+function joinTerms(coefficients, digits, number, power, times) {
+  const terms = coefficients.map((value, k) => ({ value: round(value, digits), k })).filter(term => term.value).reverse();
+  if (!terms.length) return ['0'];
+  return terms.map(({ value, k }, i) => {
+    const size = Math.abs(value), sign = value < 0 ? '−' : '+';
+    const body = !k ? number(size) : size === 1 ? power(k) : number(size) + times + power(k);
+    return i ? `${sign} ${body}` : (value < 0 ? '−' : '') + body;
+  });
+}
+const shifted = (name, origin, minus = '-') => !origin ? name : `(${name} ${origin < 0 ? '+' : minus} ${Math.abs(origin)})`;
+
+function equationHtml(coefficients, origin, digits) {
+  const name = shifted('<i>x</i>', origin, '−');
+  return '<span><i>y</i> =</span> ' + joinTerms(coefficients, digits, n => numberHtml(n, digits), k => name + (k > 1 ? `<sup>${k}</sup>` : ''), ' ').map(term => `<span>${term}</span>`).join(' ');
+}
+function equationText(coefficients, origin, digits, name, times) {
+  const variable = shifted(name, origin);
+  return joinTerms(coefficients, digits, String, k => variable + (k > 1 ? `^${k}` : ''), times).join(' ').replaceAll('−', '-');
+}
+
+// Round numbers covering a range, for the axes.
+function ticks(low, high, count) {
+  const rough = (high - low) / count, base = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map(m => m * base).find(s => s >= rough * 0.999);
+  const list = [];
+  for (let i = Math.ceil(low / step - 1e-9); i <= high / step + 1e-9; i++) list.push(Number((i * step).toPrecision(12)) || 0);
+  return list;
+}
+
+const tickText = value => value && (Math.abs(value) >= 1e6 || Math.abs(value) < 1e-3) ? value.toExponential().replace('e+', 'e').replaceAll('-', '−') : String(value).replace('-', '−');
+
+let current = null, places = [], choseX = false;
+function draw() {
+  if (!current) return;
+  const { points, fit } = current;
+  const W = $('plot').clientWidth, H = $('chart').clientHeight;
+  if (!W) return;
+  const ys = points.map(p => p.y);
+  const dataLow = ys.reduce((a, b) => Math.min(a, b)), dataHigh = ys.reduce((a, b) => Math.max(a, b));
+  const spread = dataHigh - dataLow || Math.abs(dataHigh) || 1;
+  const steps = Math.max(200, Math.round(W / 2));
+  const curve = Array.from({ length: steps + 1 }, (_, i) => { const x = fit.low + (fit.high - fit.low) * i / steps; return { x, y: fit.at(x) }; });
+  // Show the curve's swings between points, but don't let them squash the data.
+  let low = Math.max(dataLow - spread / 2, curve.reduce((a, p) => Math.min(a, p.y), dataLow));
+  let high = Math.min(dataHigh + spread / 2, curve.reduce((a, p) => Math.max(a, p.y), dataHigh));
+  if (high - low < spread * 1e-6) { low -= spread / 2; high += spread / 2; }
+  const pad = (high - low) * 0.06, padX = (fit.high - fit.low) * 0.03;
+  low -= pad; high += pad;
+  const left0 = fit.low - padX, right0 = fit.high + padX;
+  const yTicks = ticks(low, high, 5), xTicks = ticks(left0, right0, W < 480 ? 4 : 8);
+  const left = 16 + 7 * Math.max(...yTicks.map(v => tickText(v).length)), right = W - 22, top = 10, bottom = H - 42;
+  const X = x => left + (x - left0) / (right0 - left0) * (right - left);
+  const Y = y => bottom - (y - low) / (high - low) * (bottom - top);
+  places = points.map((p, i) => ({ px: X(p.x), py: Y(p.y), ...p, fitted: fit.fitted[i] }));
+  $('chart').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  $('chart').setAttribute('aria-label', `Your ${points.length} points with the fitted curve through them`);
+  $('chart').innerHTML = `<clipPath id="clip"><rect x="${left}" y="${top}" width="${right - left}" height="${bottom - top}"/></clipPath>`
+    + yTicks.map(v => `<path class="gridline" d="M${left},${Y(v)} H${right}"/><text x="${left - 8}" y="${Y(v) + 4}" text-anchor="end">${tickText(v)}</text>`).join('')
+    + xTicks.map(v => `<path class="gridline" d="M${X(v)},${bottom} v5"/><text x="${X(v)}" y="${bottom + 19}" text-anchor="middle">${tickText(v)}</text>`).join('')
+    + `<text x="${(left + right) / 2}" y="${H - 6}" text-anchor="middle" font-style="italic">x</text>`
+    + `<path class="curve" clip-path="url(#clip)" d="M${curve.map(p => `${X(p.x).toFixed(2)},${Math.max(-1e4, Math.min(1e4, Y(p.y))).toFixed(2)}`).join(' L')}"/>`
+    + `<g id="marker"></g>`
+    + places.map(p => `<circle class="point" cx="${p.px.toFixed(2)}" cy="${p.py.toFixed(2)}" r="${points.length > 300 ? 3 : 5}"/>`).join('');
+  $('tip').hidden = true;
+}
+
+function showTip(event) {
+  if (!current) return;
+  const box = $('chart').getBoundingClientRect(), mx = event.clientX - box.left, my = event.clientY - box.top;
+  const distance = p => Math.hypot(p.px - mx, (p.py - my) / 4);
+  const near = places.reduce((best, p) => distance(p) < distance(best) ? p : best);
+  $('marker').innerHTML = `<path class="marker" d="M${near.px},10 V${box.height - 42}"/>`;
+  $('tip').innerHTML = `x ${numberHtml(near.x)}<br>y <strong>${numberHtml(near.y)}</strong><br>Fitted ${numberHtml(near.fitted)}`;
+  $('tip').hidden = false;
+  const width = $('tip').offsetWidth;
+  $('tip').style.left = (near.px + 12 + width > box.width ? near.px - 12 - width : near.px + 12) + 'px';
+}
+function hideTip() { $('tip').hidden = true; if ($('marker')) $('marker').innerHTML = ''; }
+
+function readValue() {
+  if (!current) return;
+  const x = $('at').valueAsNumber, { fit } = current;
+  $('value').innerHTML = Number.isFinite(x) ? `<i>y</i> = ${numberHtml(fit.at(x))}` : '–';
+  $('outside').hidden = !(x < fit.low || x > fit.high);
+}
+
+function update() {
+  const power = Number($('power').value), digits = Number($('digits').value);
+  let { points, problem } = readPoints($('data').value);
+  if (!problem) {
+    const different = new Set(points.map(p => p.x)).size;
+    if (different < 2) problem = 'Enter at least two points with different x values.';
+    else if (different <= power) problem = `A highest power of ${power} needs at least ${power + 1} different x values, and there are ${different} here. Add points or choose a power of ${different - 1} or less.`;
+  }
+  let fit;
+  if (!problem) {
+    fit = fitPolynomial(points, power);
+    if (![...fit.coefficients(0), ...fit.fitted].every(Number.isFinite)) problem = 'These numbers are too large or too close together to fit. Try different units.';
+  }
+  $('message').textContent = problem ?? '';
+  $('message').hidden = !problem;
+  $('results').hidden = $('more').hidden = !!problem;
+  $('copied').textContent = 'The Excel formula reads x from cell A1 and uses 15 digits.';
+  current = null;
+  if (problem) return;
+
+  const middle = roundMiddle(fit.low, fit.high);
+  const origin = $('origin').value === 'middle' ? middle : 0;
+  const coefficients = fit.coefficients(origin);
+  current = { points, fit, coefficients, origin, digits };
+  $('equation').innerHTML = equationHtml(coefficients, origin, digits);
+
+  // Compare the equation as written with the unrounded curve.
+  const ys = points.map(p => p.y);
+  const spread = ys.reduce((a, b) => Math.max(a, b)) - ys.reduce((a, b) => Math.min(a, b)) || Math.abs(ys[0]);
+  const drift = used => points.reduce((worst, p, i) => Math.max(worst, Math.abs(horner(coefficients.map(c => round(c, used)), p.x - origin) - fit.fitted[i])), 0);
+  const notes = [];
+  if (drift(digits) > spread / 1000) {
+    const enough = [4, 6, 8, 10, 15].find(d => d > digits && drift(d) <= spread / 1000);
+    const cures = [enough && `choose ${enough} digits`, !origin && middle && `write the equation in terms of x − ${middle}`.replace('− -', '+ ')].filter(Boolean);
+    notes.push(`Rounded to ${digits} digits, this equation is up to ${numberHtml(drift(digits), 2)} away from the fitted curve at your points.${cures.length ? ` To fix that, ${cures.join(' or ')}.` : ''}`);
+  }
+  if (!fit.spare) notes.push('There are only as many points as terms, so the curve goes through every point whatever the data is. Add points or lower the power to test the fit.');
+  $('note').innerHTML = notes.join(' ');
+  $('note').hidden = !notes.length;
+
+  const share = value => value < 1 && value > 0.999999 ? '> 0.999999' : numberHtml(value);
+  $('stats').innerHTML = [['R²', share(fit.r2)], ['Adjusted R²', share(fit.adjusted)], ['Standard error', numberHtml(fit.error, 4)],
+    ['Largest difference', numberHtml(fit.differences.reduce((a, b) => Math.max(a, Math.abs(b)), 0), 4)], ['Points', points.length]]
+    .map(([name, value]) => `<div><dt>${name}</dt><dd>${value}</dd></div>`).join('');
+  $('rows').innerHTML = points.map((p, i) => `<tr>${[p.x, p.y, fit.fitted[i]].map(v => `<td>${numberHtml(v, 8)}</td>`).join('')}<td>${numberHtml(fit.differences[i], 4)}</td></tr>`).join('');
+  if (!choseX) $('at').value = middle;
+  draw();
+  readValue();
+}
+
+async function copy(text, done) {
+  try { await navigator.clipboard.writeText(text); $('copied').textContent = done; }
+  catch { $('copied').textContent = `Your browser blocked copying. Here it is to select: ${text}`; }
+}
+
+['straight line', 'quadratic', 'cubic', 'quartic', 'quintic'].concat(Array(5).fill('')).forEach((name, i) => $('power').add(new Option(`${i + 1}${name && ` (${name})`}`, i + 1)));
+$('power').value = 2;
+$('form').addEventListener('input', update);
+$('form').addEventListener('submit', event => event.preventDefault());
+$('at').addEventListener('input', () => { choseX = $('at').value !== ''; readValue(); });
+$('chart').addEventListener('pointermove', showTip);
+$('chart').addEventListener('pointerdown', showTip);
+$('chart').addEventListener('pointerleave', hideTip);
+$('copy-text').addEventListener('click', () => copy('y = ' + equationText(current.coefficients, current.origin, current.digits, 'x', '*'), 'Equation copied.'));
+$('copy-excel').addEventListener('click', () => copy('=' + equationText(current.coefficients, current.origin, 15, 'A1', '*'), 'Formula copied. Put x in cell A1, or change A1 to the cell you use.'));
+new ResizeObserver(draw).observe($('plot'));
+update();
+</script>
+</body>
+</html>

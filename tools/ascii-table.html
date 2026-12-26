@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCII table</title>
+<meta name="description" content="Search the ASCII and extended characters by symbol, name or code, and click to copy.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  fieldset { border: 0; padding: 0; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+  legend { padding: 0; font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 10px; }
+  .choice { position: relative; }
+  .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .choice span { display: block; padding: 8px 16px; color: var(--heading); background: var(--surface); border: 1px solid var(--field); border-radius: 5px; }
+  .choice input:checked + span { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .choice input:focus-visible + span { outline: 2px solid var(--heading); outline-offset: 2px; }
+  input[type="search"] {
+    display: block; width: 100%; height: 44px; padding: 0 12px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input[type="search"]:focus-visible, td button:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  fieldset { margin: 16px 0 0; }
+  legend { font-size: 13px; font-weight: 400; color: var(--muted); margin-bottom: 6px; }
+  h2 label { display: block; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .count { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .table { padding: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 3px 6px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { padding: 10px 14px; font-size: 13px; color: var(--muted); background: var(--surface-2); position: sticky; top: 0; z-index: 1; }
+  td:last-child { padding-left: 14px; }
+  th:nth-child(-n+4) { width: 11%; }
+  th:nth-child(5), th:nth-child(6) { width: 14%; }
+  th:first-child { border-top-left-radius: 7px; }
+  th:last-child { border-top-right-radius: 7px; }
+  tr:last-child td { border-bottom: 0; }
+  tr[hidden] + tr td { border-top: 0; }
+  td button {
+    min-width: 44px; min-height: 32px; padding: 0 8px; font: 14px/1 Consolas, ui-monospace, Menlo, monospace; text-align: left; white-space: nowrap; cursor: pointer;
+    color: var(--text); background: none; border: 1px solid transparent; border-radius: 5px;
+  }
+  td:first-child button { font-size: 20px; font-weight: 600; color: var(--heading); }
+  td:first-child button.label { font-size: 13px; }
+  td button:hover { background: var(--surface-2); border-color: var(--field); }
+  td button.match { background: var(--surface-2); border-color: var(--accent); }
+  td button.copied, td button.copied:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .empty { padding: 24px 20px; }
+  #status {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 32px);
+    padding: 10px 18px; background: var(--brand); color: #fff; border: 1px solid #fff; border-radius: 5px; overflow-wrap: anywhere;
+  }
+  #status:empty { display: none; }
+  footer { font-size: 13px; color: var(--muted); }
+  footer p + p { margin-top: 6px; }
+  @media (max-width: 760px) { section { padding: 16px; } .table { overflow-x: auto; } th { position: static; } th, td { white-space: nowrap; } }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Tools</a>
+  </nav>
+  <h1>ASCII table</h1>
+  <p>Find a character or its code, then click to copy it</p>
+</div></header>
+
+<main>
+  <section>
+    <h2><label for="search">Search</label></h2>
+    <input type="search" id="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="help" placeholder="Try degree, @, 65 or 0x41">
+    <p class="hint" id="help">Search by character, name or code. A plain number is looked up in decimal, hex and octal, and the code that matched is outlined.</p>
+    <fieldset id="groups">
+      <legend>Show</legend>
+      <label class="choice"><input type="radio" name="group" value="all" checked><span>All</span></label>
+      <label class="choice"><input type="radio" name="group" value="printable"><span>Printable (32–126)</span></label>
+      <label class="choice"><input type="radio" name="group" value="control"><span>Control (0–31, 127)</span></label>
+      <label class="choice"><input type="radio" name="group" value="extended"><span>Extended (128–255)</span></label>
+    </fieldset>
+  </section>
+
+  <p class="count" id="count" role="status"></p>
+  <section class="table">
+    <table id="table">
+      <thead><tr><th scope="col">Character</th><th scope="col">Decimal</th><th scope="col">Hex</th><th scope="col">Octal</th><th scope="col">Binary</th><th scope="col">HTML</th><th scope="col">Name</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="empty" id="empty" hidden>No characters match. Try part of a name, such as “quote”, or a code from 0 to 255.</p>
+  </section>
+
+  <footer>
+    <p>ASCII covers codes 0 to 127. Codes 128 to 255 depend on the character set: these are Windows-1252, the usual one for English on Windows. It leaves 129, 141, 143, 144 and 157 unused.</p>
+    <p>To type a character from 32 upwards on Windows, hold Alt and type 0 and then its decimal code on the number pad. For example, Alt+0176 gives °.</p>
+    <p>Control characters can’t be seen, so clicking one copies its short name.</p>
+  </footer>
+</main>
+<div id="status" role="status"></div>
+
+<script>
+// Control characters 0 to 31: short name, then full name.
+const CONTROL = `NUL Null|SOH Start of heading|STX Start of text|ETX End of text|EOT End of transmission|ENQ Enquiry|ACK Acknowledge|BEL Bell|BS Backspace|HT Horizontal tab|LF Line feed (new line)|VT Vertical tab|FF Form feed|CR Carriage return|SO Shift out|SI Shift in|DLE Data link escape|DC1 Device control 1 (XON)|DC2 Device control 2|DC3 Device control 3 (XOFF)|DC4 Device control 4|NAK Negative acknowledge|SYN Synchronous idle|ETB End of transmission block|CAN Cancel|EM End of medium|SUB Substitute|ESC Escape|FS File separator|GS Group separator|RS Record separator|US Unit separator`.split('|');
+
+// Names of everything else, in code order from each starting code. Letters and digits are named in nameOf.
+const NAMES = {
+  32: `Space|Exclamation mark|Double quote|Hash (number sign)|Dollar sign|Percent sign|Ampersand (and)|Apostrophe (single quote)|Left bracket (parenthesis)|Right bracket (parenthesis)|Asterisk (star)|Plus sign|Comma|Hyphen (minus, dash)|Full stop (period, dot)|Slash (forward slash)`,
+  58: `Colon|Semicolon|Less than|Equals sign|Greater than|Question mark|At sign`,
+  91: `Left square bracket|Backslash|Right square bracket|Caret (circumflex)|Underscore|Backtick (grave accent)`,
+  123: `Left curly bracket (brace)|Vertical bar (pipe)|Right curly bracket (brace)|Tilde`,
+  128: `Euro sign||Low single quote|f with hook (florin)|Low double quote|Ellipsis|Dagger|Double dagger|Circumflex accent|Per mille sign|S with caron, capital|Left single angle quote|OE ligature, capital||Z with caron, capital||` +
+    `|Left single curly quote|Right single curly quote (apostrophe)|Left double curly quote|Right double curly quote|Bullet|En dash|Em dash|Small tilde|Trademark sign|S with caron, small|Right single angle quote|OE ligature, small||Z with caron, small|Y with diaeresis, capital|` +
+    `Non-breaking space|Inverted exclamation mark|Cent sign|Pound sign|Currency sign|Yen sign|Broken bar|Section sign|Diaeresis (umlaut)|Copyright sign|Feminine ordinal|Left double angle quote|Not sign|Soft hyphen|Registered trademark sign|Macron|` +
+    `Degree sign|Plus or minus sign|Superscript 2 (squared)|Superscript 3 (cubed)|Acute accent|Micro sign (mu, micron)|Paragraph sign (pilcrow)|Middle dot|Cedilla|Superscript 1|Masculine ordinal|Right double angle quote|One quarter fraction|One half fraction|Three quarters fraction|Inverted question mark|` +
+    `A with grave, capital|A with acute, capital|A with circumflex, capital|A with tilde, capital|A with diaeresis, capital|A with ring, capital (angstrom)|AE ligature, capital|C with cedilla, capital|E with grave, capital|E with acute, capital|E with circumflex, capital|E with diaeresis, capital|I with grave, capital|I with acute, capital|I with circumflex, capital|I with diaeresis, capital|` +
+    `Eth, capital|N with tilde, capital|O with grave, capital|O with acute, capital|O with circumflex, capital|O with tilde, capital|O with diaeresis, capital|Multiplication sign (times)|O with stroke, capital (diameter)|U with grave, capital|U with acute, capital|U with circumflex, capital|U with diaeresis, capital|Y with acute, capital|Thorn, capital|Sharp S (eszett)|` +
+    `A with grave, small|A with acute, small|A with circumflex, small|A with tilde, small|A with diaeresis, small|A with ring, small|AE ligature, small|C with cedilla, small|E with grave, small|E with acute, small|E with circumflex, small|E with diaeresis, small|I with grave, small|I with acute, small|I with circumflex, small|I with diaeresis, small|` +
+    `Eth, small|N with tilde, small|O with grave, small|O with acute, small|O with circumflex, small|O with tilde, small|O with diaeresis, small|Division sign (divide)|O with stroke, small|U with grave, small|U with acute, small|U with circumflex, small|U with diaeresis, small|Y with acute, small|Thorn, small|Y with diaeresis, small`,
+};
+
+// HTML entity names. Anything not listed has only a number.
+const ENTITIES = { 34: 'quot', 38: 'amp', 60: 'lt', 62: 'gt' };
+const addEntities = (start, names) => names.split(' ').forEach((name, i) => { if (name !== '-') ENTITIES[start + i] = name; });
+addEntities(128, 'euro - sbquo fnof bdquo hellip dagger Dagger circ permil Scaron lsaquo OElig - - - - lsquo rsquo ldquo rdquo bull ndash mdash tilde trade scaron rsaquo oelig - - Yuml');
+addEntities(160, 'nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest');
+addEntities(192, 'Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml');
+
+const DIGITS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+const LABELS = { 32: 'space', 127: 'DEL', 160: 'nbsp', 173: 'shy' };
+const COLUMNS = ['char', 'dec', 'hex', 'oct', 'bin', 'html'];
+const TITLES = { char: 'character', dec: 'decimal', hex: 'hex', oct: 'octal', bin: 'binary', html: 'HTML' };
+
+const names = [];
+for (const [start, list] of Object.entries(NAMES)) list.split('|').forEach((name, i) => { names[+start + i] = name; });
+
+function nameOf(code, char) {
+  if (code < 32) return CONTROL[code].slice(CONTROL[code].indexOf(' ') + 1);
+  if (code === 127) return 'Delete';
+  if (code >= 48 && code <= 57) return `Digit ${char} (${DIGITS[char].toLowerCase()})`;
+  if (/^[A-Z]$/.test(char)) return `Capital ${char} (upper case)`;
+  if (/^[a-z]$/.test(char)) return `Small ${char} (lower case)`;
+  return names[code];
+}
+
+const decoder = new TextDecoder('windows-1252');
+const rows = [];
+for (let code = 0; code < 256; code++) {
+  const char = decoder.decode(new Uint8Array([code]));
+  const name = nameOf(code, char);
+  if (!name) continue;
+  const control = code < 32 || code === 127;
+  const label = code < 32 ? CONTROL[code].split(' ')[0] : LABELS[code];
+  const point = char.codePointAt(0);
+  // HTML allows tab, line feed and carriage return as numbers, but no other control character.
+  const number = control && ![9, 10, 13].includes(code) ? '' : `&#${point};`;
+  rows.push({
+    code, char, label, name, point, number,
+    group: control ? 'control' : code < 128 ? 'printable' : 'extended',
+    dec: String(code),
+    hex: code.toString(16).toUpperCase().padStart(2, '0'),
+    oct: code.toString(8).padStart(3, '0'),
+    bin: code.toString(2).padStart(8, '0'),
+    html: ENTITIES[code] ? `&${ENTITIES[code]};` : number,
+    // A control character is copied as its short name.
+    copy: control ? label : char,
+    words: `${name} ${label || ''}`.toLowerCase(),
+  });
+}
+
+const $ = id => document.getElementById(id);
+const body = document.querySelector('#table tbody');
+for (const row of rows) {
+  row.element = body.insertRow();
+  for (const column of COLUMNS) {
+    const cell = row.element.insertCell();
+    const text = column === 'char' ? row.label || row.char : row[column];
+    if (!text) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    button.tabIndex = -1;
+    button.title = `Copy ${TITLES[column]}`;
+    button.setAttribute('aria-label', `Copy ${TITLES[column]} ${text}, ${row.name}`);
+    if (column === 'char' && row.label) button.className = 'label';
+    button.dataset.copy = column === 'char' ? row.copy : text;
+    button.dataset.shown = text;
+    cell.append(button);
+    (row.buttons ??= {})[column] = button;
+  }
+  row.element.insertCell().textContent = row.name;
+}
+
+// Returns the columns that match, or null if the row doesn't match.
+function matcher(raw) {
+  const query = raw.trim() || (raw ? ' ' : '');
+  if (!query) return () => [];
+  const lower = query.toLowerCase();
+  const prefixed = /^(?:0x|\\x|\\u|u\+|&#x)([0-9a-f]+);?$/.exec(lower);
+  const entity = /^&#?\w+;?$/.test(query) && !prefixed ? query.replace(/;?$/, ';') : '';
+  const isChar = [...query].length === 1;
+  const words = lower.split(/\s+/);
+  return row => {
+    const found = [];
+    if (isChar && row.char.toLowerCase() === lower) found.push('char');
+    if (prefixed) {
+      const value = parseInt(prefixed[1], 16);
+      // U+ and &#x are Unicode numbers, which differ from the hex code for 128 to 159.
+      if (value === (/^(?:0x|\\x)/.test(lower) ? row.code : row.point)) found.push('hex');
+    } else if (entity) {
+      if (row.html === entity || row.number === entity) found.push('html');
+    } else {
+      if (/^\d+$/.test(query) && +query === row.code) found.push('dec');
+      if (/^[0-9a-f]*\d[0-9a-f]*$|^[a-f][0-9a-f]$/.test(lower) && parseInt(lower, 16) === row.code) found.push('hex');
+      if (/^[0-7]+$/.test(query) && parseInt(query, 8) === row.code) found.push('oct');
+      if (/^[01]{7,8}$/.test(query) && parseInt(query, 2) === row.code) found.push('bin');
+    }
+    const named = !isChar && words.every(word => row.words.startsWith(word) || row.words.includes(' ' + word) || row.words.includes('(' + word));
+    return found.length || named ? found : null;
+  };
+}
+
+let current;
+function setCurrent(button) {
+  if (current) current.tabIndex = -1;
+  current = button;
+  if (current) current.tabIndex = 0;
+}
+
+function update() {
+  const group = document.querySelector('[name="group"]:checked').value;
+  const match = matcher($('search').value);
+  let shown = 0, first;
+  for (const row of rows) {
+    const found = group === 'all' || row.group === group ? match(row) : null;
+    row.element.hidden = !found;
+    for (const column in row.buttons) row.buttons[column].classList.toggle('match', !!found && found.includes(column));
+    if (found) { shown++; first ??= row; }
+  }
+  $('count').textContent = `${shown} ${shown === 1 ? 'character' : 'characters'}. Click any character or code to copy it.`;
+  $('table').hidden = $('count').hidden = !shown;
+  $('empty').hidden = !!shown;
+  setCurrent(first?.buttons.char);
+}
+
+async function writeClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = document.createElement('textarea');
+    const focused = document.activeElement;
+    box.value = text;
+    box.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(box);
+    box.select();
+    const copied = document.execCommand('copy');
+    box.remove();
+    focused?.focus({ preventScroll: true });
+    return copied;
+  }
+}
+
+let timer, last;
+body.addEventListener('click', async event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  setCurrent(button);
+  const copied = await writeClipboard(button.dataset.copy);
+  clearTimeout(timer);
+  last?.classList.remove('copied');
+  last = button;
+  if (copied) button.classList.add('copied');
+  $('status').textContent = copied ? `Copied ${button.dataset.shown}` : 'Your browser blocked copying';
+  timer = setTimeout(() => { button.classList.remove('copied'); $('status').textContent = ''; }, 1600);
+});
+
+// The table is one Tab stop. The arrow keys move between its buttons.
+body.addEventListener('keydown', event => {
+  const cell = event.target.closest('td');
+  if (!cell) return;
+  let next;
+  if (event.key === 'ArrowLeft') next = cell.previousElementSibling;
+  else if (event.key === 'ArrowRight') next = cell.nextElementSibling;
+  else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    let row = cell.parentElement;
+    do row = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+    while (row && (row.hidden || !row.cells[cell.cellIndex].firstElementChild));
+    next = row?.cells[cell.cellIndex];
+  } else return;
+  event.preventDefault();
+  const button = next?.querySelector('button');
+  if (button) { setCurrent(button); button.focus(); }
+});
+
+$('search').addEventListener('input', update);
+$('groups').addEventListener('change', update);
+update();
+</script>
+</body>
+</html>

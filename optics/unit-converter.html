@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unit converter</title>
-<meta name="description" content="Convert form error between fringes, waves, nanometres and microns, and a radius into sag or dioptres.">
+<meta name="description" content="Convert form error between fringes, waves, nanometres and microns, a radius into sag or dioptres, and transmission into optical density or decibels.">
 <style>
   :root {
     color-scheme: light dark;
@@ -65,7 +65,7 @@
     <a href="games.html">Games</a>
   </nav>
   <h1>Unit converter</h1>
-  <p>Form error in fringes, waves, nanometres or microns, and a radius as sag or dioptres</p>
+  <p>Form error in fringes or nanometres, a radius as sag or dioptres, and transmission as OD or dB</p>
 </div></header>
 
 <main>
@@ -109,6 +109,18 @@
     <p class="message" role="status" hidden></p>
     <p class="hint" id="flat" hidden>This surface is flat, so it has no radius.</p>
     <p class="hint">Use a positive radius for a convex surface and a negative one for a concave surface. Sag is the height from the edge to the centre across the diameter. Power is for this one surface in air, not for a whole lens. The index starts at N-BK7 glass (1.5168 at 587.6 nm). For lens clocks marked for an index of 1.53, enter 1.53.</p>
+  </section>
+
+  <section id="transmission">
+    <h2>Transmission, optical density and decibels</h2>
+    <div class="grid">
+      <label>Transmission (%)<input data-unit="percent" type="number" step="any" min="0" max="100"></label>
+      <label>Transmission (0 to 1)<input data-unit="fraction" type="number" step="any" min="0" max="1"></label>
+      <label>Optical density (OD)<input data-unit="od" type="number" step="any" min="0"></label>
+      <label>Loss (dB)<input data-unit="db" type="number" step="any" min="0"></label>
+    </div>
+    <p class="message" role="status" hidden></p>
+    <p class="hint">Each OD cuts the light by another factor of ten, and 1 OD is 10 dB. For stacked filters, add their OD or dB values. This leaves out light that bounces between the filters. Decibels here are for optical power, and a loss is a positive number.</p>
   </section>
 
   <footer>Fringe size and the usual 546.1 nm wavelength follow <a href="https://cdn.standards.iteh.ai/samples/42362/31fa7cfd527c4bd58d500c06e15ab7c1/ISO-10110-5-2007.pdf">ISO 10110-5</a>.</footer>
@@ -176,6 +188,18 @@ converter($('radius'), { unit: 'radius', value: 100 }, (unit, value) => {
     sag: half > 0 && root >= -1e-12 ? c * half * half / (1 + Math.sqrt(Math.max(0, root))) : NaN,
     power: n > 1 ? (n - 1) * c * 1000 : NaN,
   } };
+});
+
+// ---------- Transmission ----------
+converter($('transmission'), { unit: 'percent', value: 50 }, (unit, value) => {
+  if (!Number.isFinite(value)) return {};
+  const fraction = { percent: value / 100, fraction: value, od: 10 ** -value, db: 10 ** (-value / 10) }[unit];
+  if (value < 0) return { problem: unit === 'od' || unit === 'db' ? 'A negative value would mean more light comes out than goes in.' : 'Transmission can’t be negative.' };
+  if (fraction > 1) return { problem: 'Transmission can’t be more than 100%.' };
+  // Work from the typed density where there is one, so that very dense filters stay exact.
+  const od = unit === 'od' ? value : unit === 'db' ? value / 10 : Math.abs(Math.log10(fraction));
+  return { problem: value === 0 && od === Infinity ? 'With no light getting through, there is no limit to the OD or dB.' : '',
+    values: { percent: fraction * 100, fraction, od, db: od * 10 } };
 });
 </script>
 </body>

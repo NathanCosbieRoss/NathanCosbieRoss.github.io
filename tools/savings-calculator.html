@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Savings calculator</title>
+<meta name="description" content="Enter what you start with, what you add and the interest rate to see how your savings grow.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --brand: #312D58; --accent: #ffc107;
+    --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef1f6; --border: #dde2ea;
+    --field: #8791a3; --text: #1e2430; --muted: #596273; --heading: #312D58; --error: #b3261e;
+    --s0: #257de0; --s1: #e76624;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #181b22; --surface: #23272f; --surface-2: #2c303a; --border: #383d4a;
+      --field: #737d92; --text: #e2e6f0; --muted: #a0a8ba; --heading: #b8b3e2; --error: #ff9d94;
+      --s0: #338ced; --s1: #f47230;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
+  body { font: 15px/1.5 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { background: var(--brand); border-bottom: 3px solid var(--accent); color: #fff; }
+  header div, main { max-width: 860px; margin: 0 auto; padding: 20px 16px; }
+  header div { padding-top: 10px; }
+  h1 { font-size: 24px; font-weight: 600; margin-top: 10px; }
+  header p { color: #d0cce8; }
+  .menu { display: flex; flex-wrap: wrap; gap: 0 20px; font-size: 14px; }
+  .menu a { padding: 5px 0 3px; color: #d0cce8; text-decoration: none; border-bottom: 2px solid transparent; }
+  .menu a:hover { color: #fff; border-bottom-color: #d0cce8; }
+  .menu a[aria-current] { color: #fff; border-bottom-color: #ffc107; }
+  .menu a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  h2 { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 14px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px 16px; }
+  .grid + .grid { margin-top: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, select {
+    display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; font: inherit; font-size: 16px;
+    color: var(--text); background: var(--surface); border: 1px solid var(--field); border-radius: 5px;
+  }
+  input:focus-visible, select:focus-visible { outline: 2px solid var(--heading); outline-offset: 1px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .message { color: var(--error); font-weight: 500; margin-bottom: 14px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .results div { background: var(--surface-2); border-radius: 6px; padding: 10px 14px; }
+  dt { font-size: 13px; color: var(--muted); }
+  dd { margin: 0; font-size: 21px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
+  dd small { font-size: 13px; font-weight: 400; color: var(--muted); }
+  footer { font-size: 13px; color: var(--muted); }
+  footer a { color: var(--heading); }
+  .results .main { grid-column: 1 / -1; }
+  .main dd { font-size: 30px; }
+  .grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; white-space: normal; }
+  tbody th { font-weight: 400; }
+  thead th { font-size: 13px; color: var(--muted); }
+  tr.total th, tr.total td { font-weight: 600; border-bottom: 0; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .results + .hint { font-size: 15px; color: var(--text); }
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+  .top h2 { margin: 0; }
+  .top label { display: flex; align-items: center; gap: 8px; }
+  .top select { width: auto; margin: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; margin-bottom: 8px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  #chart { position: relative; min-height: 280px; margin-bottom: 20px; }
+  #chart svg { display: block; touch-action: pan-y; }
+  #chart text { font-size: 12px; fill: var(--muted); }
+  .grid-line { stroke: var(--border); }
+  .cross { stroke: var(--muted); stroke-dasharray: 3 3; }
+  .tip { position: absolute; top: 12px; padding: 8px 12px; font-size: 13px; white-space: nowrap; pointer-events: none; background: var(--surface); border: 1px solid var(--field); border-radius: 6px; }
+  .tip p:first-child { font-weight: 600; }
+  .scroll { max-height: 560px; overflow: auto; }
+  .scroll:focus-visible { outline: 2px solid var(--heading); outline-offset: 2px; }
+  thead th, thead td { position: sticky; top: 0; background: var(--surface); }
+  @media (max-width: 560px) { section { padding: 16px; } th, td, thead th { padding: 8px 0 8px 8px; font-size: 13px; } thead th { white-space: normal; } }
+</style>
+</head>
+<body>
+<header><div>
+  <nav class="menu" aria-label="Site">
+    <a href="../index.html">Home</a>
+    <a href="index.html" aria-current="true">Tools</a>
+  </nav>
+  <h1>Savings calculator</h1>
+  <p>Enter what you start with, what you add and the interest rate to see how your savings grow</p>
+</div></header>
+
+<main>
+  <form id="form">
+    <section>
+      <h2>Your savings</h2>
+      <div class="grid">
+        <label>Starting amount (£)<input id="start" inputmode="decimal" autocomplete="off" value="1,000"></label>
+        <label>Regular payment (£)<input id="payment" inputmode="decimal" autocomplete="off" value="200"></label>
+        <label>Paid in every<select id="every"><option value="12">month</option><option value="52">week</option><option value="1">year</option></select></label>
+      </div>
+      <div class="grid">
+        <label>Interest rate (% AER)<input id="rate" inputmode="decimal" autocomplete="off" value="4"></label>
+        <div class="pair"><label>Save for<input id="length" inputmode="decimal" autocomplete="off" value="10"></label><label>Years or months<select id="unit"><option value="12">years</option><option value="1">months</option></select></label></div>
+        <label>Target (£, optional)<input id="target" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <p class="hint">AER is the yearly rate that banks and building societies advertise. Add a target to see how long it takes to reach.</p>
+    </section>
+  </form>
+
+  <section>
+    <h2>Results</h2>
+    <p id="message" class="message" role="status" hidden></p>
+    <dl class="results" id="results"></dl>
+  </section>
+
+  <section id="timeline">
+    <div class="top"><h2>Timeline</h2>
+      <label>Show by<select id="view"><option value="year">year</option><option value="month">month</option></select></label>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div id="chart" data-label="Chart of your savings over time, split into money you put in and interest."></div>
+    <div class="scroll" tabindex="0" role="region" aria-label="Timeline table"><table>
+      <thead><tr><td></td><th scope="col">Paid in</th><th scope="col">Interest</th><th scope="col">Balance</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+
+  <footer>
+    An estimate that assumes the interest rate stays the same, the interest stays in the account and each payment goes in at the start of its month, week or year. It leaves out tax on the interest, account limits and the effect of rising prices.
+  </footer>
+</main>
+
+<script>
+// The rate is an AER, so a year of growth is exactly that rate however often money goes in.
+// Payments go in at the start of each period: `perYear` is 12, 52 or 1.
+function save(start, payment, perYear, rate, months) {
+  const growth = 1 + rate / 100, result = [];
+  let balance = start, made = 0;
+  for (let m = 1; m <= months; m++) {
+    let end = balance * growth ** (1 / 12), paid = 0;
+    // Payment number `made` goes in at made / perYear years; this month ends at m / 12 years.
+    for (; made * 12 < m * perYear; made++) {
+      end += payment * growth ** (m / 12 - made / perYear);
+      paid += payment;
+    }
+    result.push({ paid, interest: end - balance - paid, balance: end });
+    balance = end;
+  }
+  return result;
+}
+
+const $ = id => document.getElementById(id);
+const money = value => (Math.abs(value) < 0.005 ? 0 : value).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+const axisMoney = value => value.toLocaleString('en-GB', { style: 'currency', currency: 'GBP', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1 });
+
+// Reads a typed number, allowing £, % and commas. An empty box gives `empty`.
+function number(id, max, empty = NaN) {
+  const typed = $(id).value.replace(/[£%,\s]/g, '');
+  if (!typed) return empty;
+  return /^(\d+\.?\d*|\.\d+)$/.test(typed) && Number(typed) <= max ? Number(typed) : NaN;
+}
+function duration(months) {
+  const years = Math.floor(months / 12), rest = months % 12, count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  return [years && count(years, 'year'), (rest || !years) && count(rest, 'month')].filter(Boolean).join(' ');
+}
+
+function row(name, cells, total) {
+  const tr = document.createElement('tr'), th = document.createElement('th');
+  if (total) tr.className = 'total';
+  th.scope = 'row';
+  th.textContent = name;
+  tr.append(th, ...cells.map(value => { const td = document.createElement('td'); td.textContent = money(value); return td; }));
+  return tr;
+}
+function box(name, value, main) {
+  const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+  if (main) div.className = 'main';
+  dt.textContent = name;
+  dd.textContent = value;
+  div.append(dt, dd);
+  return div;
+}
+
+// Groups months into years unless the table is set to months. `add` merges a list of months into one row's cells.
+function timeline(months, add) {
+  const size = $('view').value === 'month' ? 1 : 12, rows = [];
+  for (let i = 0; i < months.length; i += size) {
+    const part = months.slice(i, i + size);
+    const name = size === 1 ? `Month ${i + 1}` : `Year ${i / 12 + 1}` + (part.length < 12 ? ` (${duration(part.length)})` : '');
+    rows.push(row(name, add(part)));
+  }
+  return rows;
+}
+
+// Draws one value per month for each series, from month 0. An area's `base` series sits underneath it.
+let drawn = null;
+function chart(series) {
+  drawn = series;
+  const holder = $('chart'), W = Math.max(280, holder.clientWidth), H = 280, L = 54, R = 12, T = 12, B = 40;
+  const months = Math.max(...series.map(s => s.top.length)) - 1, highest = Math.max(1, ...series.map(s => Math.max(...s.top)));
+  const nice = (span, count) => { const raw = span / count, p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 2.5, 5, 10].map(n => n * p).find(n => n >= raw * 0.999); };
+  const step = nice(highest, 4), top = Math.ceil(highest / step - 1e-9) * step;
+  const inYears = months > 24, unit = inYears ? 12 : 1;
+  const xStep = [1, 2, 3, 5, 10, 20].find(n => months / unit / n <= (W < 480 ? 6 : 12)) || 50;
+  const x = m => L + (W - L - R) * m / months, y = v => T + (H - T - B) * (1 - v / top);
+  const make = (name, attributes, text) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const key in attributes) node.setAttribute(key, attributes[key]);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const svg = make('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': $('chart').dataset.label + ' The same figures are in the table below.' });
+  for (let i = 0; i * step <= top * 1.0001; i++) {
+    svg.append(make('line', { class: 'grid-line', x1: L, x2: W - R, y1: y(i * step), y2: y(i * step) }), make('text', { x: L - 8, y: y(i * step) + 4, 'text-anchor': 'end' }, axisMoney(i * step)));
+  }
+  for (let m = 0; m <= months; m += xStep * unit) svg.append(make('text', { x: x(m), y: H - B + 18, 'text-anchor': 'middle' }, m / unit));
+  svg.append(make('text', { x: (L + W - R) / 2, y: H - 4, 'text-anchor': 'middle' }, inYears ? 'Years' : 'Months'));
+  const path = values => values.map((v, m) => `${x(m).toFixed(1)},${y(v).toFixed(1)}`);
+  for (const s of series) {
+    if (s.area) {
+      const under = s.base || s.top.map(() => 0);
+      svg.append(make('path', { d: `M${path(s.top).join('L')}L${path(under).reverse().join('L')}Z`, style: `fill:var(${s.colour});fill-opacity:.25` }));
+    }
+    svg.append(make('path', { d: `M${path(s.top).join('L')}`, style: `fill:none;stroke:var(${s.colour});stroke-width:2;stroke-linejoin:round` }));
+  }
+  const cross = make('line', { class: 'cross', y1: T, y2: H - B, visibility: 'hidden' });
+  svg.append(cross);
+
+  const tip = document.createElement('div');
+  tip.className = 'tip';
+  tip.hidden = true;
+  svg.addEventListener('pointermove', event => {
+    const m = Math.max(0, Math.min(months, Math.round((event.clientX - svg.getBoundingClientRect().left - L) / (W - L - R) * months)));
+    cross.setAttribute('x1', x(m)); cross.setAttribute('x2', x(m)); cross.setAttribute('visibility', 'visible');
+    const lines = [m ? `After ${duration(m)}` : 'At the start', ...series.map(s => `${s.name}: ${money((s.top[m] || 0) - (s.base ? s.base[m] : 0))}`)];
+    tip.replaceChildren(...lines.map(text => { const p = document.createElement('p'); p.textContent = text; return p; }));
+    tip.hidden = false;
+    tip.style.left = Math.max(0, x(m) + 12 + tip.offsetWidth > W ? x(m) - 12 - tip.offsetWidth : x(m) + 12) + 'px';
+  });
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
+  holder.replaceChildren(svg, tip);
+  $('legend').replaceChildren(...series.map(s => {
+    const span = document.createElement('span'), key = document.createElement('i');
+    key.style.background = `var(${s.colour})`;
+    span.append(key, s.name);
+    return span;
+  }));
+}
+
+const sum = (list, key) => list.reduce((total, item) => total + item[key], 0);
+const LONGEST = 1200; // months searched for the target
+
+function update() {
+  const start = number('start', 1e9, 0), payment = number('payment', 1e8, 0), rate = number('rate', 100), target = number('target', 1e12, 0);
+  const months = Math.round(number('length', 720) * Number($('unit').value));
+  const problem = isNaN(start) ? 'Enter your starting amount as a number, such as 1,000.'
+    : isNaN(payment) ? 'Enter your regular payment as a number, such as 200, or leave it empty.'
+    : isNaN(rate) ? 'Enter an interest rate from 0 to 100, such as 4.5.'
+    : !(months >= 1 && months <= 720) ? 'Enter a length of time from 1 month to 60 years.'
+    : isNaN(target) ? 'Enter your target as a number, such as 20,000, or leave it empty.' : '';
+  $('message').hidden = !problem;
+  $('message').textContent = problem;
+  $('results').hidden = $('timeline').hidden = !!problem;
+  if (problem) return;
+
+  const perYear = Number($('every').value), list = save(start, payment, perYear, rate, months);
+  const paid = start + sum(list, 'paid'), final = list[months - 1].balance;
+  let when = '';
+  if (target) {
+    const reached = start >= target ? 0 : save(start, payment, perYear, rate, LONGEST).findIndex(item => item.balance >= target - 0.005) + 1;
+    when = start >= target ? 'Already there' : reached ? duration(reached) : 'Over 100 years';
+  }
+  $('results').replaceChildren(
+    box(`Your savings after ${duration(months)}`, money(final), true),
+    box('Money you put in', money(paid)),
+    box('Interest earned', money(final - paid)),
+    ...(target ? [box(`Time to reach ${money(target).replace('.00', '')}`, when)] : []));
+
+  const putIn = [start], balance = [start];
+  for (const item of list) { putIn.push(putIn.at(-1) + item.paid); balance.push(item.balance); }
+  chart([{ name: 'Money you put in', colour: '--s0', area: true, top: putIn }, { name: 'Interest earned', colour: '--s1', area: true, top: balance, base: putIn }]);
+  $('rows').replaceChildren(row('Start', [start, 0, start]),
+    ...timeline(list, part => [sum(part, 'paid'), sum(part, 'interest'), part.at(-1).balance]),
+    row('Total', [paid, final - paid, final], true));
+}
+
+$('form').addEventListener('input', update);
+$('form').addEventListener('submit', event => event.preventDefault());
+$('view').addEventListener('input', update);
+let width = 0;
+new ResizeObserver(() => {
+  if (drawn && $('chart').clientWidth && $('chart').clientWidth !== width) { width = $('chart').clientWidth; chart(drawn); }
+}).observe($('chart'));
+update();
+</script>
+</body>
+</html>
